@@ -1,0 +1,60 @@
+Think about building a platform that addresses the following epics:
+
+## persona: learner
+
+- I can log into the platform using user name and password.
+- I can register for a learner account
+- search for podcasts
+    - list shows the following
+        - podcasts
+            - title
+            - content source
+            - content date
+            - actions
+                - bookmark
+                - explore details
+
+
+- view recent podcasts
+    - view recent podcasts
+    - list shows the following
+        - podcasts
+            - title
+            - content source
+            - content date
+            - actions
+                - bookmark
+                - explore details
+
+
+- explore recommended podcasts
+- view bookmarks
+- view podcast details
+    - content name
+    - content source name
+    - content date
+    - description
+    - content url or links required to play the content
+        - youtube embed url
+    - transcript summary
+    - similar content items
+- explore content sources
+    - view my subscriptions
+    - search sources
+        - enable me to subscribe to content source
+
+### admin
+- I can manage content sources
+
+Draft user stories that help us create an MVP of the service.
+
+Document in userStories.md
+
+===
+
+update spec. make sure the spec supports youtube podcasts,rss, or atom feeds
+
+admin should have ability to manage content sources.
+
+need a process to execute ingestion of items from content sources.  we need to update this process daily.   the ingestion process should embed content items using open source embedding
+
