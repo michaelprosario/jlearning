@@ -1,0 +1,124 @@
+@if (error(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+}
+
+@if (loading() && !podcast()) {
+  <p role="status">Loading podcast…</p>
+} @else if (notFound()) {
+  <div class="empty-state">
+    <h1>Podcast not found</h1>
+    <p>It may have been removed, or its source is no longer available.</p>
+    <a class="button button--primary" routerLink="/">Browse recent podcasts</a>
+  </div>
+} @else if (podcast(); as p) {
+  <article class="podcast-details" aria-labelledby="podcast-title">
+    <header class="podcast-details__header">
+      <h1 id="podcast-title">{{ p.title }}</h1>
+      <p class="podcast-row__meta">
+        <span class="media-badge" [attr.data-media]="p.mediaType">{{
+          mediaLabels[p.mediaType]
+        }}</span>
+        <a
+          [routerLink]="['/search']"
+          [queryParams]="{ sourceId: p.sourceId, source: p.sourceName }"
+          [attr.aria-label]="'More podcasts from ' + (p.sourceName ?? 'this source')"
+          >{{ p.sourceName ?? 'Unknown source' }}</a
+        >
+        <time [attr.datetime]="p.contentDate">{{ p.contentDate | date: 'longDate' }}</time>
+        @if (duration(); as d) {
+          <span>{{ d }}</span>
+        }
+      </p>
+      <div class="row-actions">
+        <app-bookmark-button
+          [podcastId]="p.id"
+          [title]="p.title"
+          [bookmarked]="p.bookmarked"
+          (changed)="onBookmark($event)"
+          (failed)="error.set($event)"
+        />
+        @if (p.originalUrl) {
+          <a
+            class="button button--small"
+            [href]="p.originalUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open original page<span class="visually-hidden"> (opens in a new tab)</span></a
+          >
+        }
+      </div>
+    </header>
+
+    <section class="player" aria-label="Player">
+      @switch (p.player.type) {
+        @case ('YOUTUBE') {
+          @if (youtubeSrc(); as src) {
+            <div class="player__video">
+              <iframe
+                [src]="src"
+                [title]="'YouTube player: ' + p.title"
+                allow="
+                  accelerometer;
+                  clipboard-write;
+                  encrypted-media;
+                  gyroscope;
+                  picture-in-picture;
+                  web-share;
+                "
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen
+              ></iframe>
+            </div>
+          }
+        }
+        @case ('AUDIO') {
+          <audio controls preload="none" [attr.aria-label]="'Audio player: ' + p.title">
+            <source [src]="p.player.src" [attr.type]="p.player.mimeType" />
+            Your browser can't play this audio.
+          </audio>
+        }
+        @case ('VIDEO') {
+          <video
+            class="player__video"
+            controls
+            preload="metadata"
+            [attr.aria-label]="'Video player: ' + p.title"
+            [attr.poster]="p.thumbnailUrl"
+          >
+            <source [src]="p.player.src" [attr.type]="p.player.mimeType" />
+            Your browser can't play this video.
+          </video>
+        }
+        @default {
+          <p class="alert alert--info">
+            This episode can't be played here.
+            @if (p.originalUrl) {
+              Use <strong>Open original page</strong> to listen or watch on the publisher's site.
+            }
+          </p>
+        }
+      }
+    </section>
+
+    @if (p.description) {
+      <section class="podcast-details__description" aria-labelledby="about-title">
+        <h2 id="about-title">About this episode</h2>
+        <!-- Sanitized on ingest, and again by Angular's [innerHTML] binding. -->
+        <div [innerHTML]="p.description"></div>
+      </section>
+    }
+
+    @if (p.tags.length > 0) {
+      <section aria-labelledby="tags-title">
+        <h2 id="tags-title">Tags</h2>
+        <ul class="tag-list">
+          @for (tag of p.tags; track tag) {
+            <li>
+              <a [routerLink]="['/search']" [queryParams]="{ q: tag }">{{ tag }}</a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </article>
+}

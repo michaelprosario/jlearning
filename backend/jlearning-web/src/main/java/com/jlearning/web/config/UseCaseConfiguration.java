@@ -31,6 +31,14 @@ import com.jlearning.core.identity.usecase.LoginHandler;
 import com.jlearning.core.identity.usecase.LogoutHandler;
 import com.jlearning.core.identity.usecase.RegisterLearnerHandler;
 import com.jlearning.core.identity.usecase.SeedAdminHandler;
+import com.jlearning.core.learning.port.BookmarkRepository;
+import com.jlearning.core.learning.port.PodcastCatalog;
+import com.jlearning.core.learning.usecase.AddBookmarkHandler;
+import com.jlearning.core.learning.usecase.GetMyBookmarksHandler;
+import com.jlearning.core.learning.usecase.GetPodcastDetailsHandler;
+import com.jlearning.core.learning.usecase.GetRecentPodcastsHandler;
+import com.jlearning.core.learning.usecase.RemoveBookmarkHandler;
+import com.jlearning.core.learning.usecase.SearchPodcastsHandler;
 import com.jlearning.core.shared.port.BackgroundTasks;
 import com.jlearning.core.shared.port.Clock;
 import com.jlearning.core.shared.port.IdGenerator;
@@ -151,5 +159,38 @@ public class UseCaseConfiguration {
     @Bean
     GetIngestionRunDetailsHandler getIngestionRunDetailsHandler(IngestionRunRepository runs) {
         return new GetIngestionRunDetailsHandler(runs);
+    }
+
+    // Learning (LRN-03, LRN-04, LRN-06, LRN-07, LRN-08)
+
+    @Bean
+    SearchPodcastsHandler searchPodcastsHandler(PodcastCatalog catalog, BookmarkRepository bookmarks) {
+        return new SearchPodcastsHandler(catalog, bookmarks);
+    }
+
+    @Bean
+    GetRecentPodcastsHandler getRecentPodcastsHandler(PodcastCatalog catalog, BookmarkRepository bookmarks) {
+        return new GetRecentPodcastsHandler(catalog, bookmarks);
+    }
+
+    @Bean
+    GetPodcastDetailsHandler getPodcastDetailsHandler(PodcastCatalog catalog, BookmarkRepository bookmarks) {
+        return new GetPodcastDetailsHandler(catalog, bookmarks);
+    }
+
+    @Bean
+    AddBookmarkHandler addBookmarkHandler(PodcastCatalog catalog, BookmarkRepository bookmarks, IdGenerator ids,
+                                          Clock clock) {
+        return new AddBookmarkHandler(catalog, bookmarks, ids, clock);
+    }
+
+    @Bean
+    RemoveBookmarkHandler removeBookmarkHandler(BookmarkRepository bookmarks) {
+        return new RemoveBookmarkHandler(bookmarks);
+    }
+
+    @Bean
+    GetMyBookmarksHandler getMyBookmarksHandler(BookmarkRepository bookmarks, PodcastCatalog catalog) {
+        return new GetMyBookmarksHandler(bookmarks, catalog);
     }
 }

@@ -61,8 +61,27 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],
-    title: 'Home · jLearning',
-    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+    title: 'Recent podcasts · jLearning',
+    loadComponent: () => import('./features/podcasts/recent-page').then((m) => m.RecentPage),
+  },
+  {
+    path: 'search',
+    canActivate: [authGuard],
+    title: 'Search podcasts · jLearning',
+    loadComponent: () => import('./features/podcasts/search-page').then((m) => m.SearchPage),
+  },
+  {
+    path: 'bookmarks',
+    canActivate: [authGuard],
+    title: 'My bookmarks · jLearning',
+    loadComponent: () => import('./features/podcasts/bookmarks-page').then((m) => m.BookmarksPage),
+  },
+  {
+    path: 'podcasts/:id',
+    canActivate: [authGuard],
+    title: 'Podcast · jLearning',
+    loadComponent: () =>
+      import('./features/podcasts/podcast-details-page').then((m) => m.PodcastDetailsPage),
   },
   { path: '**', redirectTo: '' },
 ];

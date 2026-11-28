@@ -53,15 +53,21 @@ cd backend && mvn test           # core use cases, domain rules, feed parsing, S
 cd jlearningPortal && npx ng test --watch=false
 ```
 
-## API (release slices 1 and 2)
+## API (release slices 1 to 3)
 
-Every operation is a `POST` of a named command or query, returning `{ success, data, errorType, messages, validationErrors }`.
+Every operation is a `POST` of a named command or query, returning `{ success, data, errorType, messages, validationErrors }`. Learner operations take the user from the access token, never from the request body.
 
 | Endpoint | Operation | Access |
 | :--- | :--- | :--- |
 | `/api/v1/auth/register` | `RegisterLearnerCommand` | public |
 | `/api/v1/auth/login` | `LoginCommand` | public |
 | `/api/v1/auth/logout` | `LogoutCommand` | signed in |
+| `/api/v1/podcasts/recent` | `GetRecentPodcastsQuery` | signed in |
+| `/api/v1/podcasts/search` | `SearchPodcastsQuery` (`keyword`, optional `sourceId`, `mediaType` `VIDEO`/`AUDIO`) | signed in |
+| `/api/v1/podcasts/details` | `GetPodcastDetailsQuery` | signed in |
+| `/api/v1/bookmarks/add` | `AddBookmarkCommand` (idempotent) | signed in |
+| `/api/v1/bookmarks/remove` | `RemoveBookmarkCommand` (idempotent) | signed in |
+| `/api/v1/bookmarks/mine` | `GetMyBookmarksQuery` | signed in |
 | `/api/v1/admin/content-sources/search` | `SearchContentSourcesAdminQuery` | ADMIN |
 | `/api/v1/admin/content-sources/get` | `GetContentSourceAdminQuery` | ADMIN |
 | `/api/v1/admin/content-sources/validate-feed` | `ValidateContentSourceFeedCommand` | ADMIN |
@@ -85,3 +91,13 @@ Every day at 02:00 UTC, and whenever an admin presses **Run now** or adds a sour
 5. The run's per-source counts and errors appear on the portal's **Ingestion** page.
 
 Embeddings (ING-05) come in slice 4. Until then, imported items are flagged `needsEmbedding`.
+
+## Core learning loop (release slice 3)
+
+Learners land on **Recent podcasts** after signing in, and can **Search**, keep **Bookmarks**, and open a podcast's **details page** to play it: an embedded YouTube player, an HTML5 audio or video player for feed enclosures, or just a link to the original page when there's nothing playable.
+
+- Every list uses the same row (title, source, date, media type, bookmark toggle, Explore details), 20 per page. Hidden items and items from inactive sources never appear, and a hidden or inactive podcast's details page is "not found".
+- Keyword search uses a MongoDB text index over title (weighted highest), tags, source name and description, so it works on the local `mongo:7` image as well as Atlas. Words are stemmed, so "testing" also finds "tests"; results are sorted by relevance, then newest first. Semantic search arrives with embeddings in slice 4.
+- Each content item stores a copy of its source's name, type and active flag, so lists don't need a join. Saving a source (rename, deactivate, reactivate) updates its items straight away, and the API re-checks every item at startup, which also fills these fields in on items imported before slice 3.
+- Bookmarks are kept when an item is hidden or its source is deactivated, and reappear if it comes back.
+

@@ -10,6 +10,10 @@ import java.time.Duration;
 public interface ContentItemDocumentMapper {
 
     @Mapping(target = "durationSeconds", source = "duration")
+    // Copied from the source by ContentItemSourceFields, not from the domain item.
+    @Mapping(target = "sourceName", ignore = true)
+    @Mapping(target = "sourceType", ignore = true)
+    @Mapping(target = "sourceActive", ignore = true)
     ContentItemDocument toDocument(ContentItem item);
 
     @Mapping(target = "duration", source = "durationSeconds")

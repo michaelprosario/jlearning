@@ -6,6 +6,7 @@ import com.jlearning.core.catalog.port.ContentSourceRepository;
 import com.jlearning.core.shared.PageRequest;
 import com.jlearning.core.shared.PageResult;
 import com.jlearning.infrastructure.persistence.MongoErrorTranslator;
+import com.jlearning.infrastructure.persistence.contentitem.ContentItemSourceFields;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
@@ -29,12 +30,14 @@ public class MongoContentSourceRepository implements ContentSourceRepository {
     private final SpringDataContentSourceRepository repository;
     private final MongoTemplate mongo;
     private final ContentSourceDocumentMapper mapper;
+    private final ContentItemSourceFields itemSourceFields;
 
     public MongoContentSourceRepository(SpringDataContentSourceRepository repository, MongoTemplate mongo,
-                                        ContentSourceDocumentMapper mapper) {
+                                        ContentSourceDocumentMapper mapper, ContentItemSourceFields itemSourceFields) {
         this.repository = repository;
         this.mongo = mongo;
         this.mapper = mapper;
+        this.itemSourceFields = itemSourceFields;
     }
 
     @Override
@@ -56,10 +59,16 @@ public class MongoContentSourceRepository implements ContentSourceRepository {
                 : repository.existsByFeedLocatorAndIdNot(feedLocator, excludeId);
     }
 
+    /**
+     * Also copies the source's name, type and status onto its items (DM-3), so renaming or
+     * deactivating a source takes effect in learner lists straight away.
+     */
     @Override
     public ContentSource save(ContentSource source) {
-        return MongoErrorTranslator.translate(UNIQUE_FIELDS,
-                () -> mapper.toDomain(repository.save(mapper.toDocument(source))));
+        ContentSourceDocument saved = MongoErrorTranslator.translate(UNIQUE_FIELDS,
+                () -> repository.save(mapper.toDocument(source)));
+        itemSourceFields.sync(saved);
+        return mapper.toDomain(saved);
     }
 
     @Override

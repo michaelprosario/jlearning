@@ -9,7 +9,11 @@
           routerLinkActive="is-active"
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
-          >Home</a
+          >Recent</a
+        >
+        <a routerLink="/search" routerLinkActive="is-active" ariaCurrentWhenActive="page">Search</a>
+        <a routerLink="/bookmarks" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          >Bookmarks</a
         >
         @if (auth.isAdmin()) {
           <a

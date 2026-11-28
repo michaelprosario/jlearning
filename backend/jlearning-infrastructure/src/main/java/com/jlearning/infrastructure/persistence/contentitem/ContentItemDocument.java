@@ -4,6 +4,7 @@ import com.jlearning.core.catalog.domain.ItemVisibility;
 import com.jlearning.core.catalog.domain.MediaType;
 import com.jlearning.core.catalog.domain.OverridableField;
 import com.jlearning.core.catalog.domain.PlaybackKind;
+import com.jlearning.core.catalog.domain.SourceType;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -13,8 +14,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * {@code content_items} collection (see domainEntities.md, section 3). The denormalized source
- * fields and the embedding arrive with the learner lists (slice 3) and embeddings (slice 4).
+ * {@code content_items} collection (see domainEntities.md, section 3). {@code sourceName},
+ * {@code sourceType} and {@code sourceActive} are copied from the item's source (DM-3) so learner
+ * lists can filter and search without a {@code $lookup}; {@link ContentItemSourceFields} keeps them
+ * in step. The embedding arrives in slice 4.
  */
 @Document(collection = ContentItemDocument.COLLECTION)
 public class ContentItemDocument {
@@ -25,6 +28,9 @@ public class ContentItemDocument {
     private UUID id;
     private UUID sourceId;
     private String externalId;
+    private String sourceName;
+    private SourceType sourceType;
+    private boolean sourceActive;
     private String title;
     private String description;
     private String descriptionText;
@@ -74,6 +80,12 @@ public class ContentItemDocument {
     public void setSourceId(UUID sourceId) { this.sourceId = sourceId; }
     public String getExternalId() { return externalId; }
     public void setExternalId(String externalId) { this.externalId = externalId; }
+    public String getSourceName() { return sourceName; }
+    public void setSourceName(String sourceName) { this.sourceName = sourceName; }
+    public SourceType getSourceType() { return sourceType; }
+    public void setSourceType(SourceType sourceType) { this.sourceType = sourceType; }
+    public boolean isSourceActive() { return sourceActive; }
+    public void setSourceActive(boolean sourceActive) { this.sourceActive = sourceActive; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getDescription() { return description; }

@@ -1,8 +1,11 @@
 package com.jlearning.infrastructure.persistence;
 
 import com.jlearning.core.ingestion.domain.RunStatus;
+import com.jlearning.infrastructure.persistence.bookmark.BookmarkDocument;
+import com.jlearning.infrastructure.persistence.bookmark.MongoBookmarkRepository;
 import com.jlearning.infrastructure.persistence.contentitem.ContentItemDocument;
 import com.jlearning.infrastructure.persistence.contentitem.MongoContentItemRepository;
+import com.jlearning.infrastructure.persistence.contentitem.MongoPodcastCatalog;
 import com.jlearning.infrastructure.persistence.contentsource.ContentSourceDocument;
 import com.jlearning.infrastructure.persistence.ingestionrun.IngestionRunDocument;
 import com.jlearning.infrastructure.persistence.contentsource.MongoContentSourceRepository;
@@ -17,6 +20,7 @@ import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.PartialIndexFilter;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.index.IndexOperations;
+import org.springframework.data.mongodb.core.index.TextIndexDefinition;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,6 +61,24 @@ public class MongoIndexInitializer implements InitializingBean {
         items.ensureIndex(new Index("needsEmbedding", Sort.Direction.ASC)
                 .partial(PartialIndexFilter.of(Criteria.where("needsEmbedding").is(true)))
                 .named("ix_content_items_needs_embedding"));
+        // LRN-04 recent list and every learner list: visible items of active sources, newest first.
+        items.ensureIndex(new Index("sourceActive", Sort.Direction.ASC).on("visibility", Sort.Direction.ASC)
+                .on("contentDate", Sort.Direction.DESC).named(MongoPodcastCatalog.LISTING_INDEX));
+        // LRN-03 keyword search. A collection has at most one text index; weights rank title matches first.
+        items.ensureIndex(TextIndexDefinition.builder()
+                .named(MongoPodcastCatalog.TEXT_INDEX)
+                .onField("title", 10F)
+                .onField("tags", 5F)
+                .onField("sourceName", 3F)
+                .onField("descriptionText", 1F)
+                .withDefaultLanguage("english")
+                .build());
+
+        IndexOperations bookmarks = mongo.indexOps(BookmarkDocument.class);
+        bookmarks.ensureIndex(new Index("userId", Sort.Direction.ASC).on("contentItemId", Sort.Direction.ASC)
+                .unique().named(MongoBookmarkRepository.USER_ITEM_INDEX));
+        bookmarks.ensureIndex(new Index("userId", Sort.Direction.ASC).on("createdAt", Sort.Direction.DESC)
+                .named(MongoBookmarkRepository.USER_CREATED_INDEX));
 
         IndexOperations runs = mongo.indexOps(IngestionRunDocument.class);
         runs.ensureIndex(new Index("startedAt", Sort.Direction.DESC).named("ix_ingestion_runs_started"));

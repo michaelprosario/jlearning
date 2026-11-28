@@ -457,7 +457,7 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 1. **Slice 1: Foundations.** LRN-01, LRN-02, NFR-07, ADM-01 — *implemented*
    - Follow-up in the MVP: LRN-13 (password reset)
 2. **Slice 2: Ingestion.** ING-01, ING-02, ING-03, ING-04, ADM-03 — *implemented*. Items are stored with `needsEmbedding = true`; ING-05 embeds them in slice 4.
-3. **Slice 3: Core learning loop.** LRN-03 (keyword search), LRN-04, LRN-06, LRN-07, LRN-08
+3. **Slice 3: Core learning loop.** LRN-03 (keyword search), LRN-04, LRN-06, LRN-07, LRN-08 — *implemented*. Similar content on the details page (LRN-09) and the subscribed-only toggle (LRN-04, P1) come in slice 4.
 4. **Slice 4: Embeddings and personalization.** ING-05, LRN-09, LRN-03 semantic search, LRN-10, LRN-11, LRN-12, ADM-02
 5. **Post-MVP.** YouTube API backfill, recommendations, email verification at registration, an external identity provider through OAuth2/OIDC
 
@@ -474,6 +474,8 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 | D5 | Email verification at registration is deferred until after the MVP. | Answered: "email verification can be implemented later". |
 | D6 | A new source's first ingestion is not queued when another run holds the ingestion lock. | Slice 2 choice. The admin sees a message and can use Run now; queuing can be added if this proves annoying. |
 | D7 | YouTube Shorts are recognised by their `/shorts/` link; "upcoming" videos are those dated in the future. | The public feed has no explicit live or premiere flag. Both filters can be turned off in config. |
+| D8 | Keyword search (LRN-03) uses a MongoDB text index rather than Atlas Search. | Slice 3 choice. It runs on the local `mongo:7` image as well as Atlas, and ranks by relevance with stemming. It matches whole words, not partial ones ("kube" doesn't find "kubernetes"); Atlas Search can replace it behind the same `PodcastCatalog` port if that matters. |
+| D9 | A search with no keyword lists the filtered podcasts newest first, instead of returning a validation error. | Slice 3 choice. It lets a source's name on the details page link to that source's podcasts before the source pages (LRN-10) exist. |
 
 ---
 

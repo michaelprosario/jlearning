@@ -19,10 +19,13 @@ public class MongoContentItemRepository implements ContentItemRepository {
 
     private final SpringDataContentItemRepository repository;
     private final ContentItemDocumentMapper mapper;
+    private final ContentItemSourceFields sourceFields;
 
-    public MongoContentItemRepository(SpringDataContentItemRepository repository, ContentItemDocumentMapper mapper) {
+    public MongoContentItemRepository(SpringDataContentItemRepository repository, ContentItemDocumentMapper mapper,
+                                      ContentItemSourceFields sourceFields) {
         this.repository = repository;
         this.mapper = mapper;
+        this.sourceFields = sourceFields;
     }
 
     @Override
@@ -48,7 +51,8 @@ public class MongoContentItemRepository implements ContentItemRepository {
 
     @Override
     public ContentItem save(ContentItem item) {
-        return MongoErrorTranslator.translate(UNIQUE_FIELDS,
-                () -> mapper.toDomain(repository.save(mapper.toDocument(item))));
+        ContentItemDocument document = mapper.toDocument(item);
+        sourceFields.apply(document);
+        return MongoErrorTranslator.translate(UNIQUE_FIELDS, () -> mapper.toDomain(repository.save(document)));
     }
 }

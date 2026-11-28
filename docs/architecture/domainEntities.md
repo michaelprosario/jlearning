@@ -558,10 +558,10 @@ erDiagram
 | `content_sources` | `{ status: 1, ingestionEnabled: 1 }` | standard | Choosing which sources to ingest (ING-01) |
 | `content_sources` | Atlas Search on `name`, `description` | search | Source search (LRN-10) |
 | `content_items` | `{ sourceId: 1, externalId: 1 }` | **unique** | Idempotent upsert (ING-04) |
-| `content_items` | `{ sourceActive: 1, visibility: 1, contentDate: -1 }` | compound | Recent list (LRN-04) |
+| `content_items` | `{ sourceActive: 1, visibility: 1, contentDate: -1 }` (`ix_content_items_listing`) | compound | Recent list (LRN-04) |
 | `content_items` | `{ sourceId: 1, contentDate: -1 }` | compound | Source podcast list, subscribed-only filter (LRN-10, LRN-04) |
 | `content_items` | `{ needsEmbedding: 1 }` | partial (`needsEmbedding: true`) | Embedding backlog (ING-05) |
-| `content_items` | Atlas Search on `title`, `descriptionText`, `sourceName`, `tags` | search | Keyword search (LRN-03) |
+| `content_items` | Text index `ix_content_items_text` on `title` (weight 10), `tags` (5), `sourceName` (3), `descriptionText` (1) | text | Keyword search (LRN-03). Used instead of Atlas Search so it also runs on plain MongoDB (decision D8) |
 | `content_items` | **Atlas Vector Search** on `embedding` (`numDimensions: 384`, `similarity: cosine`), with filter fields `sourceActive`, `visibility`, `mediaType`, `sourceId` | vector | Similar content (LRN-09), semantic search (LRN-03) |
 | `bookmarks` | `{ userId: 1, contentItemId: 1 }` | **unique** | Idempotent bookmark, "is bookmarked?" lookups (LRN-06) |
 | `bookmarks` | `{ userId: 1, createdAt: -1 }` | compound | My bookmarks, newest first (LRN-07) |
