@@ -23,7 +23,7 @@
     margin-left: var(--space-2);
     font-family: var(--font-mono);
     font-size: 0.8125rem;
-    color: var(--palette-rosy-taupe);
+    color: var(--palette-orange-light);
   }
 }
 
@@ -31,14 +31,14 @@
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
-  background: var(--palette-dark-cyan);
+  background: var(--palette-orange);
 
   &:nth-child(2) {
-    background: var(--palette-cyan-light);
+    background: var(--palette-orange-light);
   }
 
   &:nth-child(3) {
-    background: var(--palette-cyan-mint);
+    background: var(--palette-white);
   }
 }
 
@@ -78,11 +78,11 @@
   font-weight: 700;
   text-transform: uppercase;
   color: var(--color-primary-text);
-  background: var(--palette-cyan-light);
+  background: var(--palette-orange-light);
 }
 
 .chip--audio {
-  background: var(--palette-cyan-mint);
+  background: var(--palette-white);
 }
 
 @media (max-width: 47.99rem) {

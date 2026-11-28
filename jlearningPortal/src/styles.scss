@@ -1,38 +1,37 @@
 /* jLearning portal: global tokens and base components. */
 /*
  * Dark theme built from the jLearning palette:
- *   Midnight Violet #2b193d (surface), Twilight Indigo #2c365e (raised), Dusty Grape #484d6d (borders),
- *   Dark Cyan #4b8f8c (primary), Rosy Taupe #c5979d (accent, focus).
- * Every text/background pair below meets WCAG AA (4.5:1); borders on inputs meet 3:1.
+ *   Carbon Black #1b1b1e (surface), White #fbfffe (text), Dim Grey #6d676e (borders),
+ *   Orange #faa916 (primary), Deep Crimson #96031a (danger, decorative glows).
  */
 :root {
-  --palette-midnight-violet: #2b193d;
-  --palette-twilight-indigo: #2c365e;
-  --palette-dusty-grape: #484d6d;
-  --palette-dark-cyan: #4b8f8c;
-  --palette-rosy-taupe: #c5979d;
-  --palette-cyan-light: #7cc3bf; /* lightened Dark Cyan for links/hover */
-  --palette-cyan-mint: #a8dcd1; /* lightened Dark Cyan for success */
+  --palette-carbon-black: #1b1b1e;
+  --palette-carbon-raised: #2a2a2e; /* lightened Carbon Black */
+  --palette-dim-grey: #6d676e;
+  --palette-orange: #faa916;
+  --palette-orange-light: #fcc659; /* lightened Orange for hover */
+  --palette-white: #fbfffe;
+  --palette-crimson: #96031a;
 
-  --color-bg: #1c0f2b;
-  --color-surface: var(--palette-midnight-violet);
-  --color-surface-raised: var(--palette-twilight-indigo);
-  --color-text: #f3eef5;
-  --color-text-muted: #c9c4d6;
-  --color-border: var(--palette-dusty-grape);
-  --color-border-strong: #7d82a3;
-  --color-primary: var(--palette-dark-cyan);
-  --color-primary-hover: var(--palette-cyan-light);
-  --color-primary-text: #120a1c;
-  --color-link: var(--palette-cyan-light);
-  --color-link-hover: var(--palette-rosy-taupe);
-  --color-accent: var(--palette-rosy-taupe);
-  --color-danger: #ff9a94;
-  --color-danger-bg: color-mix(in srgb, #ff6b62 14%, var(--color-surface));
-  --color-success: var(--palette-cyan-mint);
-  --color-success-bg: color-mix(in srgb, var(--palette-cyan-mint) 10%, var(--color-surface));
-  --color-info-bg: color-mix(in srgb, var(--palette-cyan-light) 12%, var(--color-surface));
-  --color-focus: var(--palette-rosy-taupe);
+  --color-bg: #121214;
+  --color-surface: var(--palette-carbon-black);
+  --color-surface-raised: var(--palette-carbon-raised);
+  --color-text: var(--palette-white);
+  --color-text-muted: #bcb8bd;
+  --color-border: #44404a;
+  --color-border-strong: var(--palette-dim-grey);
+  --color-primary: var(--palette-orange);
+  --color-primary-hover: var(--palette-orange-light);
+  --color-primary-text: var(--palette-carbon-black);
+  --color-link: var(--palette-orange-light);
+  --color-link-hover: var(--palette-white);
+  --color-accent: var(--palette-orange-light);
+  --color-danger: #ff8a96;
+  --color-danger-bg: color-mix(in srgb, var(--palette-crimson) 45%, var(--color-surface));
+  --color-success: var(--palette-white);
+  --color-success-bg: color-mix(in srgb, var(--palette-white) 10%, var(--color-surface));
+  --color-info-bg: color-mix(in srgb, var(--palette-orange-light) 12%, var(--color-surface));
+  --color-focus: var(--palette-white);
   --radius: 8px;
   --radius-lg: 16px;
   --space-1: 0.25rem;
@@ -88,7 +87,7 @@ a:hover {
 }
 
 ::selection {
-  background: var(--palette-rosy-taupe);
+  background: var(--palette-orange);
   color: var(--color-primary-text);
 }
 
@@ -165,7 +164,7 @@ a:hover {
   width: 2rem;
   height: 2rem;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--palette-rosy-taupe), var(--palette-dark-cyan));
+  background: linear-gradient(135deg, var(--palette-orange-light), var(--palette-orange));
   color: var(--color-primary-text);
   font-family: var(--font-mono);
   font-size: 0.9375rem;
@@ -173,7 +172,7 @@ a:hover {
 }
 
 .brand__accent {
-  color: var(--palette-dark-cyan);
+  color: var(--palette-orange);
 }
 
 /* Scoped to the header so it outranks the generic .button display rule. */
@@ -840,7 +839,7 @@ a:hover {
 .media-badge[data-media='VIDEO'] {
   background: var(--color-info-bg);
   border-color: var(--color-primary);
-  color: var(--palette-cyan-light);
+  color: var(--palette-orange-light);
 }
 
 .media-badge[data-media='AUDIO'] {
@@ -852,7 +851,7 @@ a:hover {
 .bookmark-button.is-bookmarked {
   background: var(--color-info-bg);
   border-color: var(--color-primary);
-  color: var(--palette-cyan-light);
+  color: var(--palette-orange-light);
 }
 
 .filters__keyword {
@@ -937,7 +936,7 @@ a:hover {
 
 /* OPML import wizard (ADM-04) */
 .badge--warn {
-  color: var(--palette-cyan-light);
+  color: var(--palette-orange-light);
 }
 
 .wizard-steps {
