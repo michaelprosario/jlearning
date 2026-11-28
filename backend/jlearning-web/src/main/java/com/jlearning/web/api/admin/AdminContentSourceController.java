@@ -7,6 +7,9 @@ import com.jlearning.core.catalog.usecase.DeactivateContentSourceCommand;
 import com.jlearning.core.catalog.usecase.DeactivateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.GetContentSourceAdminHandler;
 import com.jlearning.core.catalog.usecase.GetContentSourceAdminQuery;
+import com.jlearning.core.catalog.usecase.OpmlImportPreview;
+import com.jlearning.core.catalog.usecase.PreviewOpmlImportCommand;
+import com.jlearning.core.catalog.usecase.PreviewOpmlImportHandler;
 import com.jlearning.core.catalog.usecase.ReactivateContentSourceCommand;
 import com.jlearning.core.catalog.usecase.ReactivateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.SearchContentSourcesAdminHandler;
@@ -30,10 +33,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** ADM-01. Every operation requires the {@code ADMIN} role (enforced in the security configuration). */
+/** ADM-01 and ADM-04 (OPML import). Every operation requires the {@code ADMIN} role (enforced in the security configuration). */
 @RestController
 @RequestMapping("/api/v1/admin/content-sources")
-@Tag(name = "Admin: content sources", description = "ADM-01 manage YouTube, RSS and Atom content sources")
+@Tag(name = "Admin: content sources", description = "ADM-01 manage YouTube, RSS and Atom content sources; ADM-04 import them from OPML")
 @SecurityRequirement(name = "bearer")
 public class AdminContentSourceController {
 
@@ -45,12 +48,14 @@ public class AdminContentSourceController {
     private final DeactivateContentSourceHandler deactivate;
     private final ReactivateContentSourceHandler reactivate;
     private final SetSourceIngestionEnabledHandler setIngestionEnabled;
+    private final PreviewOpmlImportHandler previewOpml;
 
     public AdminContentSourceController(SearchContentSourcesAdminHandler search, GetContentSourceAdminHandler get,
                                         ValidateContentSourceFeedHandler validateFeed, AddContentSourceHandler add,
                                         UpdateContentSourceHandler update, DeactivateContentSourceHandler deactivate,
                                         ReactivateContentSourceHandler reactivate,
-                                        SetSourceIngestionEnabledHandler setIngestionEnabled) {
+                                        SetSourceIngestionEnabledHandler setIngestionEnabled,
+                                        PreviewOpmlImportHandler previewOpml) {
         this.search = search;
         this.get = get;
         this.validateFeed = validateFeed;
@@ -59,6 +64,7 @@ public class AdminContentSourceController {
         this.deactivate = deactivate;
         this.reactivate = reactivate;
         this.setIngestionEnabled = setIngestionEnabled;
+        this.previewOpml = previewOpml;
     }
 
     @PostMapping("/search")
@@ -110,5 +116,13 @@ public class AdminContentSourceController {
     public ResponseEntity<ApiResult<ContentSourceView>> setIngestionEnabled(
             @RequestBody SetSourceIngestionEnabledCommand command) {
         return ResultResponses.toResponse(setIngestionEnabled.handle(command));
+    }
+
+    @PostMapping("/preview-opml")
+    @Operation(summary = "PreviewOpmlImportCommand",
+            description = "ADM-04: parse pasted OPML and classify each feed against the registered sources. "
+                    + "Nothing is fetched or saved; import the chosen rows with /add.")
+    public ResponseEntity<ApiResult<OpmlImportPreview>> previewOpml(@RequestBody PreviewOpmlImportCommand command) {
+        return ResultResponses.toResponse(previewOpml.handle(command));
     }
 }

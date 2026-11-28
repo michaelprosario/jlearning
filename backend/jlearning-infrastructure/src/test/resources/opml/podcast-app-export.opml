@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head>
+    <title>Podcast subscriptions</title>
+  </head>
+  <body>
+    <outline text="feeds">
+      <outline type="rss" text="Java Pub House" xmlUrl="https://example.com/javapubhouse.xml" htmlUrl="https://example.com/" />
+      <outline type="rss" text="Software Engineering Radio" title="SE Radio" xmlUrl="https://seradio.example.org/feed" description="Episodes &amp; interviews" />
+    </outline>
+  </body>
+</opml>

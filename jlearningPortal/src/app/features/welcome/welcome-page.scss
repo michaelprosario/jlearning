@@ -16,9 +16,9 @@ p {
 .hero {
   padding: var(--space-16) 0 var(--space-12);
   background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(255 159 28 / 0.22), transparent 60%),
-    radial-gradient(40rem 24rem at -10% 110%, rgb(214 255 183 / 0.12), transparent 60%),
-    var(--palette-deep-twilight);
+    radial-gradient(60rem 30rem at 85% -10%, rgb(75 143 140 / 0.28), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 110%, rgb(197 151 157 / 0.14), transparent 60%),
+    var(--palette-midnight-violet);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -31,7 +31,7 @@ p {
 
 .eyebrow {
   margin: 0 0 var(--space-3);
-  color: var(--palette-tea-green);
+  color: var(--palette-cyan-mint);
   font-family: var(--font-mono);
   font-size: 0.875rem;
   letter-spacing: 0.08em;
@@ -47,7 +47,7 @@ p {
 
 .hero__highlight {
   display: block;
-  background: linear-gradient(90deg, var(--palette-lime-cream), var(--palette-amber-glow));
+  background: linear-gradient(90deg, var(--palette-rosy-taupe), var(--palette-dark-cyan));
   background-clip: text;
   color: transparent;
 }
@@ -77,7 +77,7 @@ p {
 
   li::before {
     content: '✓ ';
-    color: var(--palette-tea-green);
+    color: var(--palette-cyan-mint);
   }
 }
 
@@ -113,7 +113,7 @@ p {
 }
 
 .benefit {
-  --accent: var(--palette-amber-glow);
+  --accent: var(--palette-dark-cyan);
   padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-top: 3px solid var(--accent);
@@ -121,15 +121,15 @@ p {
   background: var(--color-surface);
 
   &:nth-child(4n + 2) {
-    --accent: var(--palette-tea-green);
+    --accent: var(--palette-cyan-mint);
   }
 
   &:nth-child(4n + 3) {
-    --accent: var(--palette-lime-cream);
+    --accent: var(--palette-rosy-taupe);
   }
 
   &:nth-child(4n + 4) {
-    --accent: var(--palette-sunflower-gold);
+    --accent: var(--palette-cyan-light);
   }
 
   p {
@@ -172,8 +172,8 @@ p {
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 50%;
-    background: var(--palette-amber-glow);
-    color: var(--palette-deep-twilight);
+    background: var(--palette-dark-cyan);
+    color: var(--color-primary-text);
     font-weight: 800;
   }
 

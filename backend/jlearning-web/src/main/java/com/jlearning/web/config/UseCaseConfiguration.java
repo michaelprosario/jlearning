@@ -3,11 +3,13 @@ package com.jlearning.web.config;
 import com.jlearning.core.catalog.port.ContentItemRepository;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
 import com.jlearning.core.catalog.port.FeedInspector;
+import com.jlearning.core.catalog.port.OpmlParser;
 import com.jlearning.core.catalog.port.YouTubeChannelResolver;
 import com.jlearning.core.catalog.usecase.AddContentSourceHandler;
 import com.jlearning.core.catalog.usecase.DeactivateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.FeedValidator;
 import com.jlearning.core.catalog.usecase.GetContentSourceAdminHandler;
+import com.jlearning.core.catalog.usecase.PreviewOpmlImportHandler;
 import com.jlearning.core.catalog.usecase.ReactivateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.SearchContentSourcesAdminHandler;
 import com.jlearning.core.catalog.usecase.SetSourceIngestionEnabledHandler;
@@ -89,6 +91,11 @@ public class UseCaseConfiguration {
     AddContentSourceHandler addContentSourceHandler(ContentSourceRepository sources, FeedValidator validator,
                                                     IdGenerator ids, Clock clock, BackgroundIngestion ingestion) {
         return new AddContentSourceHandler(sources, validator, ids, clock, ingestion);
+    }
+
+    @Bean
+    PreviewOpmlImportHandler previewOpmlImportHandler(OpmlParser parser, ContentSourceRepository sources) {
+        return new PreviewOpmlImportHandler(parser, sources);
     }
 
     @Bean

@@ -12,7 +12,8 @@ import java.util.List;
 
 /**
  * ADM-01: validates the details and the feed, checks uniqueness, and saves a new active source.
- * ADM-03: when ingestion is enabled, the source's first ingestion starts straight away.
+ * ADM-03: when ingestion is enabled, the source's first ingestion starts straight away, unless the
+ * command asks not to (ADM-04 batch import).
  */
 public class AddContentSourceHandler {
 
@@ -62,12 +63,16 @@ public class AddContentSourceHandler {
             return saved.castFailure();
         }
         ContentSource added = saved.getValue();
-        return Result.ok(ContentSourceView.from(added), addedMessage(added));
+        boolean startIngestion = command.startIngestion() == null || command.startIngestion();
+        return Result.ok(ContentSourceView.from(added), addedMessage(added, startIngestion));
     }
 
-    private String addedMessage(ContentSource added) {
+    private String addedMessage(ContentSource added, boolean startIngestion) {
         if (!added.isIngestionEnabled()) {
             return "Content source added. Ingestion is paused, so nothing is imported until you resume it.";
+        }
+        if (!startIngestion) {
+            return "Content source added. Its content will be imported in the next ingestion run.";
         }
         NewSourceIngestion.Outcome outcome;
         try {

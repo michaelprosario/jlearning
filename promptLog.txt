@@ -73,3 +73,23 @@ As a user, I should have a responsive and intuitive user experience that works w
 
 {"Tea Green":"d6ffb7","Lime Cream":"f5ff90","Sunflower Gold":"ffc15e","Amber Glow":"ff9f1c","Deep Twilight":"080357"}
 
+====
+
+Think about this requirement.
+
+On the content sources management screen, draft a wizard that enables me to import content sources from an opml file
+- user should be able to paste an opml file using a text box
+- system should parse the opml and list the entries
+- the system should enable me to delete entries from the batch import
+- after confirming the items I want imported, the system should write the content sources 
+
+document opmlTechPlan.md
+
+===
+
+Adjust the color schema of the app.
+Use the following colors.
+
+{"Orange":"faa916","White":"fbfffe","Dim Grey":"6d676e","Carbon Black":"1b1b1e","Deep Crimson":"96031a"}
+
+Make the app feel dark.

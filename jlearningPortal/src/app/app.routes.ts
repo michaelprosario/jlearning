@@ -28,6 +28,16 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'content-sources/import',
+        title: 'Import from OPML · jLearning',
+        // Warns before leaving while sources are still being imported.
+        canDeactivate: [(page: { canLeave(): boolean }) => page.canLeave()],
+        loadComponent: () =>
+          import('./features/admin/content-sources/opml-import/opml-import-page').then(
+            (m) => m.OpmlImportPage,
+          ),
+      },
+      {
         path: 'content-sources/new',
         title: 'Add content source · jLearning',
         loadComponent: () =>

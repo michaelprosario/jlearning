@@ -1,6 +1,7 @@
 import { Service, inject } from '@angular/core';
 import { ApiClient } from '../../../core/api/api-client';
 import { ApiResult, PageResult } from '../../../core/api/api.models';
+import { OpmlImportPreview } from './opml-import/opml-import.models';
 import {
   ContentSource,
   ContentSourceInput,
@@ -11,7 +12,7 @@ import {
 
 const BASE = '/admin/content-sources';
 
-/** ADM-01 operations. Each method posts one named command or query. */
+/** ADM-01 and ADM-04 operations. Each method posts one named command or query. */
 @Service()
 export class ContentSourcesApi {
   private readonly api = inject(ApiClient);
@@ -42,8 +43,23 @@ export class ContentSourcesApi {
     });
   }
 
-  add(input: ContentSourceInput): Promise<ApiResult<ContentSource>> {
-    return this.api.post(`${BASE}/add`, toCommand(input));
+  /**
+   * ADM-01 add. The OPML import (ADM-04) passes `startIngestion: false` so a batch doesn't ask for
+   * one ingestion run per source.
+   */
+  add(
+    input: ContentSourceInput,
+    options: { startIngestion?: boolean } = {},
+  ): Promise<ApiResult<ContentSource>> {
+    return this.api.post(`${BASE}/add`, {
+      ...toCommand(input),
+      startIngestion: options.startIngestion ?? null,
+    });
+  }
+
+  /** ADM-04: parse pasted OPML and classify its feeds. Nothing is fetched or saved. */
+  previewOpml(opml: string): Promise<ApiResult<OpmlImportPreview>> {
+    return this.api.post(`${BASE}/preview-opml`, { opml });
   }
 
   update(id: string, input: ContentSourceInput): Promise<ApiResult<ContentSource>> {

@@ -322,6 +322,24 @@ Every podcast list in the app uses the same row so the UI and API stay consisten
 
 ---
 
+### ADM-04 — Import content sources from an OPML file · P1
+**As an** admin
+**I want to** paste an OPML file, review the feeds it contains, remove the ones I don't want, and import the rest
+**So that** I can bring a podcast app's subscriptions or a curated list into jLearning without adding each source by hand.
+
+**Acceptance criteria**
+- An **Import OPML** button on the Content sources screen opens a three-step wizard (Paste, Review, Import) at `/admin/content-sources/import`.
+- **Paste:** a text box accepts OPML 1.0, 1.1 or 2.0, up to 1 MB and **100 feeds** per import. Invalid OPML gives a plain-language error with the line and column, and the text is kept.
+- **Review:** one row per feed (nested folders are flattened; folder names are not stored). Each row shows its name, feed URL, detected type and a status: *Ready*, *Name already used*, *Already registered*, *Duplicate in file* or *Invalid*. Ready and name-clash rows are included by default; the admin can remove or restore any valid row and rename included rows. **Import N sources** stays disabled until every included row has a unique name.
+- **Import:** each row is added with the same validation as ADM-01 (one fetch of the feed, type detected automatically), three at a time, with live progress, **Stop**, **Import remaining** and **Retry failed**. Failures are per row and don't stop the rest. Going back to Review keeps imported rows locked, so a failed row can be renamed and imported again.
+- Imported sources don't start an ingestion run each; their content arrives in the next daily run, or the admin can start one from the Ingestion page.
+- Re-importing the same file creates no duplicates.
+- The OPML is parsed with DTDs and external entities disabled; a DOCTYPE is rejected.
+
+**Implied operations:** `PreviewOpmlImportCommand { opml }`, `AddContentSourceCommand { …, startIngestion? }`
+
+---
+
 ## Epic 7: Content ingestion (System)
 
 The ingestion process imports content items from every active, ingestion-enabled source, keeps them up to date, and creates embeddings for each item.
@@ -491,6 +509,8 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 | D7 | YouTube Shorts are recognised by their `/shorts/` link; "upcoming" videos are those dated in the future. | The public feed has no explicit live or premiere flag. Both filters can be turned off in config. |
 | D8 | Keyword search (LRN-03) uses a MongoDB text index rather than Atlas Search. | Slice 3 choice. It runs on the local `mongo:7` image as well as Atlas, and ranks by relevance with stemming. It matches whole words, not partial ones ("kube" doesn't find "kubernetes"); Atlas Search can replace it behind the same `PodcastCatalog` port if that matters. |
 | D9 | A search with no keyword lists the filtered podcasts newest first, instead of returning a validation error. | Slice 3 choice. It lets a source's name on the details page link to that source's podcasts before the source pages (LRN-10) exist. |
+| D10 | The OPML import (ADM-04) parses on the server but adds sources one by one from the browser through the ADM-01 add command. | Each add fetches its feed (up to 40 s), so one batch request could time out. Per-row adds give live progress, per-row failures and retries, and identical validation. Writes are not atomic across the batch; duplicate checks make re-running safe. |
+| D11 | OPML imports are capped at 100 feeds, don't trigger ingestion per source, and don't store folder names. | Answered in the OPML plan review: limit "100"; ingestion after import "no need"; folders "no". The new sources are picked up by the next daily run. |
 
 ---
 

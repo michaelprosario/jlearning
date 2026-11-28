@@ -1,0 +1,94 @@
+<section aria-labelledby="opml-step-heading">
+  <h2 id="opml-step-heading" tabindex="-1">Review entries</h2>
+  <p>
+    @if (store.documentTitle(); as title) {
+      <strong>{{ title }}</strong> ·
+    }
+    {{ store.previewMessage() }} Remove anything you don't want, and fix names that are already
+    used.
+  </p>
+
+  <ul class="opml-rows" aria-label="Feeds in the OPML file">
+    @for (row of store.rows(); track row.index) {
+      @let problem = store.nameProblems().get(row.index);
+      @let imported = row.importState === 'imported';
+      <li class="opml-row" [class.is-removed]="!row.included && !imported">
+        <div class="opml-row__main">
+          @if (row.included && !imported) {
+            <label class="visually-hidden" [for]="'opml-name-' + row.index"
+              >Name for feed {{ row.index + 1 }}</label
+            >
+            <input
+              class="opml-row__name-input"
+              [id]="'opml-name-' + row.index"
+              [value]="row.editedName"
+              [attr.maxlength]="maxNameLength"
+              (input)="onRename(row, $event)"
+              [attr.aria-invalid]="problem ? true : null"
+              [attr.aria-describedby]="problem ? 'opml-problem-' + row.index : null"
+            />
+          } @else {
+            <span class="opml-row__name">{{ row.editedName }}</span>
+          }
+          <span class="cell-sub opml-row__url">{{ row.feedUrl ?? 'No feed URL' }}</span>
+          <span class="cell-sub">{{ typeLabel(row.detectedType) }}</span>
+          @if (problem) {
+            <span class="field-error" [id]="'opml-problem-' + row.index">{{ problem }}</span>
+          } @else if (row.message && !imported && row.status !== 'NAME_TAKEN') {
+            <span class="cell-sub">{{ row.message }}</span>
+          }
+        </div>
+        <div class="opml-row__side">
+          <span class="badge" [class]="statusClass(row)">{{
+            imported ? stateLabels.imported : statusLabels[row.status]
+          }}</span>
+          @if (isSelectable(row) && !imported) {
+            <button
+              class="button button--small"
+              type="button"
+              [attr.aria-label]="(row.included ? 'Remove ' : 'Restore ') + row.editedName"
+              (click)="store.toggle(row.index)"
+            >
+              {{ row.included ? 'Remove' : 'Restore' }}
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+
+  <div class="field field--checkbox">
+    <input
+      id="opml-ingestion"
+      type="checkbox"
+      [checked]="store.ingestionEnabled()"
+      (change)="onIngestionChange($event)"
+      aria-describedby="opml-ingestion-hint"
+    />
+    <label for="opml-ingestion">Enable ingestion for imported sources</label>
+    <p class="field-hint" id="opml-ingestion-hint">
+      Their episodes are imported in the next daily ingestion run.
+    </p>
+  </div>
+
+  <div class="opml-actions">
+    <p class="field-hint" id="opml-import-hint">
+      {{ count() }} to import · {{ skipped() }} skipped
+      @if (store.nameProblems().size > 0) {
+        · <span class="text-danger">fix {{ store.nameProblems().size }} name(s) first</span>
+      }
+    </p>
+    <div class="form-actions">
+      <button class="button" type="button" (click)="store.back()">Back</button>
+      <button
+        class="button button--primary"
+        type="button"
+        [disabled]="!store.canImport()"
+        aria-describedby="opml-import-hint"
+        (click)="onImport()"
+      >
+        Import {{ count() }} {{ count() === 1 ? 'source' : 'sources' }}
+      </button>
+    </div>
+  </div>
+</section>

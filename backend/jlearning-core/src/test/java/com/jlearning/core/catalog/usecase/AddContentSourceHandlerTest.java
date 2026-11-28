@@ -142,6 +142,17 @@ class AddContentSourceHandlerTest {
     }
 
     @Test
+    void aBatchImportCanAddWithoutStartingIngestion() {
+        Result<ContentSourceView> result = handler.handle(
+                new AddContentSourceCommand("SE Radio", null, null, RSS_URL, true, true, false));
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(ingestionRequests).isEmpty();
+        assertThat(result.getMessages())
+                .containsExactly("Content source added. Its content will be imported in the next ingestion run.");
+    }
+
+    @Test
     void aPausedSourceIsNotIngested() {
         Result<ContentSourceView> result = handler.handle(
                 new AddContentSourceCommand("SE Radio", null, "RSS", RSS_URL, false, false));

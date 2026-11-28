@@ -12,7 +12,6 @@ services:
     image: mongo-express:1.0.2              # web admin UI — dev convenience only
     container_name: jlearning-mongo-express
     restart: unless-stopped
-    profiles: ["tools"]
     depends_on: [mongodb]
     ports:
       - "8081:8081"
