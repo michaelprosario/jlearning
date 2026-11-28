@@ -1,6 +1,10 @@
 package com.jlearning.infrastructure.persistence;
 
+import com.jlearning.core.ingestion.domain.RunStatus;
+import com.jlearning.infrastructure.persistence.contentitem.ContentItemDocument;
+import com.jlearning.infrastructure.persistence.contentitem.MongoContentItemRepository;
 import com.jlearning.infrastructure.persistence.contentsource.ContentSourceDocument;
+import com.jlearning.infrastructure.persistence.ingestionrun.IngestionRunDocument;
 import com.jlearning.infrastructure.persistence.contentsource.MongoContentSourceRepository;
 import com.jlearning.infrastructure.persistence.user.MongoUserRepository;
 import com.jlearning.infrastructure.persistence.user.UserDocument;
@@ -10,6 +14,8 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.index.IndexOperations;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +48,21 @@ public class MongoIndexInitializer implements InitializingBean {
                 .named(MongoContentSourceRepository.FEED_LOCATOR_INDEX));
         sources.ensureIndex(new Index("status", Sort.Direction.ASC).on("ingestionEnabled", Sort.Direction.ASC)
                 .named("ix_content_sources_status_ingestion"));
+
+        IndexOperations items = mongo.indexOps(ContentItemDocument.class);
+        items.ensureIndex(new Index("sourceId", Sort.Direction.ASC).on("externalId", Sort.Direction.ASC).unique()
+                .named(MongoContentItemRepository.SOURCE_EXTERNAL_ID_INDEX));
+        items.ensureIndex(new Index("sourceId", Sort.Direction.ASC).on("contentDate", Sort.Direction.DESC)
+                .named("ix_content_items_source_date"));
+        items.ensureIndex(new Index("needsEmbedding", Sort.Direction.ASC)
+                .partial(PartialIndexFilter.of(Criteria.where("needsEmbedding").is(true)))
+                .named("ix_content_items_needs_embedding"));
+
+        IndexOperations runs = mongo.indexOps(IngestionRunDocument.class);
+        runs.ensureIndex(new Index("startedAt", Sort.Direction.DESC).named("ix_ingestion_runs_started"));
+        runs.ensureIndex(new Index("status", Sort.Direction.ASC)
+                .partial(PartialIndexFilter.of(Criteria.where("status").is(RunStatus.RUNNING.name())))
+                .named("ix_ingestion_runs_running"));
         log.info("MongoDB indexes verified");
     }
 }

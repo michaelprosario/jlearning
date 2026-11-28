@@ -21,7 +21,7 @@ public class ContentSource extends Entity {
     private boolean ingestionEnabled;
     private IngestionHealth health;
     private HttpCacheHints cacheHints;
-    private final long itemCount;
+    private long itemCount;
     private final Instant createdAt;
     private Instant updatedAt;
     /** Concurrency token used by the persistence adapter for optimistic locking. Null until first saved. */
@@ -110,6 +110,11 @@ public class ContentSource extends Entity {
     public void recordIngestionFailure(String error, Instant now) {
         health = health.recordFailure(now, error);
         updatedAt = now;
+    }
+
+    /** The number of items imported from this source, shown in the admin list (ADM-01). */
+    public void recordItemCount(long count) {
+        itemCount = Math.max(0, count);
     }
 
     public boolean isActive() {

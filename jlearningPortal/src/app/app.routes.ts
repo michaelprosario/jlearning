@@ -36,6 +36,18 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'ingestion',
+        title: 'Ingestion · jLearning',
+        loadComponent: () =>
+          import('./features/admin/ingestion/ingestion-runs-page').then((m) => m.IngestionRunsPage),
+      },
+      {
+        path: 'ingestion/runs/:id',
+        title: 'Ingestion run · jLearning',
+        loadComponent: () =>
+          import('./features/admin/ingestion/ingestion-run-page').then((m) => m.IngestionRunPage),
+      },
+      {
         path: 'content-sources/:id/edit',
         title: 'Edit content source · jLearning',
         loadComponent: () =>

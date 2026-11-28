@@ -1,6 +1,9 @@
 <div class="page-header">
   <h1>Content sources</h1>
-  <a class="button button--primary" routerLink="/admin/content-sources/new">Add source</a>
+  <div class="row-actions">
+    <a class="button" routerLink="/admin/ingestion">Ingestion runs</a>
+    <a class="button button--primary" routerLink="/admin/content-sources/new">Add source</a>
+  </div>
 </div>
 
 <form class="filters" role="search" aria-label="Filter content sources" (submit)="onSearch($event)">
@@ -92,8 +95,9 @@
                   {{ source.status === 'ACTIVE' ? 'Active' : 'Inactive' }}
                 </span>
                 @if (source.unhealthy) {
-                  <span class="badge badge--danger" [title]="source.lastIngestionError ?? ''"
-                    >Unhealthy</span
+                  <span class="badge badge--danger">Unhealthy</span>
+                  <span class="cell-sub"
+                    >Failed {{ source.consecutiveFailures }} runs in a row</span
                   >
                 }
               </td>
@@ -107,8 +111,13 @@
                     class="cell-sub"
                     [class.text-danger]="source.lastIngestionResult === 'FAILED'"
                   >
-                    {{ source.lastIngestionResult === 'FAILED' ? 'Failed' : 'Succeeded' }}
+                    {{
+                      source.lastIngestionResult ? lastResultLabels[source.lastIngestionResult] : ''
+                    }}
                   </span>
+                  @if (source.lastIngestionResult === 'FAILED' && source.lastIngestionError) {
+                    <span class="cell-sub text-danger">{{ source.lastIngestionError }}</span>
+                  }
                 } @else {
                   <span class="cell-sub">Never run</span>
                 }
@@ -121,6 +130,17 @@
                   [attr.aria-label]="'Edit ' + source.name"
                   >Edit</a
                 >
+                @if (source.status === 'ACTIVE' && source.ingestionEnabled) {
+                  <button
+                    class="button button--small"
+                    type="button"
+                    [disabled]="busyId() === source.id"
+                    (click)="runNow(source)"
+                    [attr.aria-label]="'Run ingestion now for ' + source.name"
+                  >
+                    Run now
+                  </button>
+                }
                 <button
                   class="button button--small"
                   type="button"

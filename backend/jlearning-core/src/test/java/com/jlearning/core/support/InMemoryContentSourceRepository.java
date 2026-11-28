@@ -4,6 +4,7 @@ import com.jlearning.core.catalog.domain.ContentSource;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
 import com.jlearning.core.shared.PageRequest;
 import com.jlearning.core.shared.PageResult;
+import com.jlearning.core.shared.StaleEntityException;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -19,6 +20,9 @@ public class InMemoryContentSourceRepository implements ContentSourceRepository 
     public final Map<UUID, ContentSource> sources = new LinkedHashMap<>();
     public Criteria lastCriteria;
     public PageRequest lastPage;
+    /** Number of upcoming saves that fail as if someone else changed the source. */
+    public int staleSaves;
+    public int saveCount;
 
     @Override
     public Optional<ContentSource> findById(UUID id) {
@@ -39,8 +43,21 @@ public class InMemoryContentSourceRepository implements ContentSourceRepository 
 
     @Override
     public ContentSource save(ContentSource source) {
+        if (staleSaves > 0) {
+            staleSaves--;
+            throw new StaleEntityException("changed by someone else", null);
+        }
+        saveCount++;
         sources.put(source.getId(), source);
         return source;
+    }
+
+    @Override
+    public List<ContentSource> findIngestible() {
+        return sources.values().stream()
+                .filter(ContentSource::isIngestible)
+                .sorted(Comparator.comparing(ContentSource::getNameKey))
+                .toList();
     }
 
     @Override

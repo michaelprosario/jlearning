@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Edge Cases FM</title>
+    <link>https://example.com</link>
+    <description>Odd feeds</description>
+    <item>
+      <title>No guid here</title>
+      <link>https://example.com/episodes/no-guid</link>
+      <pubDate>Mon, 16 Nov 2026 08:00:00 GMT</pubDate>
+      <description><![CDATA[<p onclick="steal()">Hello <script>alert(1)</script><a href="javascript:evil()">bad</a> <a href="https://example.com/notes">notes</a></p><iframe src="https://evil.example"></iframe>]]></description>
+      <enclosure url="https://cdn.example.com/notes.pdf" type="application/pdf" length="10"/>
+      <enclosure url="https://cdn.example.com/no-guid.mp4" type="video/mp4" length="2000"/>
+      <category>Engineering</category>
+      <itunes:duration>1:02:03</itunes:duration>
+      <itunes:image href="https://cdn.example.com/art.jpg"/>
+    </item>
+    <item>
+      <guid>urn:ep:content-only</guid>
+      <title>Content encoded only</title>
+      <content:encoded><![CDATA[<h2>Show notes</h2><ul><li>One</li></ul>]]></content:encoded>
+      <itunes:duration>3540</itunes:duration>
+    </item>
+    <item>
+      <guid>urn:ep:summary-only</guid>
+      <title>Summary only</title>
+      <link>javascript:alert(1)</link>
+      <itunes:summary>Line one
+Line two &amp; more</itunes:summary>
+      <enclosure url="https://cdn.example.com/summary.m4a" length="0"/>
+    </item>
+    <item>
+      <description>Nothing identifies this one.</description>
+    </item>
+  </channel>
+</rss>

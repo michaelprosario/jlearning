@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { PageResult, firstMessage, totalPages } from '../../../core/api/api.models';
 import {
   ContentSource,
@@ -9,8 +9,10 @@ import {
   SOURCE_TYPE_LABELS,
   SourceStatus,
   SourceType,
+  LAST_RESULT_LABELS,
 } from './content-source.models';
 import { ContentSourcesApi } from './content-sources.api';
+import { IngestionApi } from '../ingestion/ingestion.api';
 
 interface Filters {
   keyword: string;
@@ -26,9 +28,11 @@ interface Filters {
 })
 export class ContentSourcesPage {
   private readonly api = inject(ContentSourcesApi);
+  private readonly ingestion = inject(IngestionApi);
 
   protected readonly typeLabels = SOURCE_TYPE_LABELS;
   protected readonly types = SOURCE_TYPES;
+  protected readonly lastResultLabels = LAST_RESULT_LABELS;
 
   protected readonly filters = signal<Filters>({ keyword: '', sourceType: '', status: '' });
   protected readonly filterForm = form(this.filters);
@@ -45,6 +49,11 @@ export class ContentSourcesPage {
   });
 
   constructor() {
+    // A message handed over by the add and edit form, e.g. "Its first ingestion has started."
+    const handedOver = inject(Router).currentNavigation()?.extras.state?.['notice'];
+    if (typeof handedOver === 'string') {
+      this.notice.set(handedOver);
+    }
     void this.load(0);
   }
 
@@ -88,6 +97,23 @@ export class ContentSourcesPage {
     if (result) {
       this.notice.set(
         `Ingestion ${result.ingestionEnabled ? 'resumed' : 'paused'} for ${result.name}.`,
+      );
+    }
+  }
+
+  /** ADM-03: ingest just this source now. The run's progress is on the Ingestion page. */
+  protected async runNow(source: ContentSource): Promise<void> {
+    this.busyId.set(source.id);
+    this.notice.set(null);
+    this.error.set(null);
+    const result = await this.ingestion.trigger(source.id);
+    this.busyId.set(null);
+    if (result.success) {
+      this.notice.set(firstMessage(result, `Ingestion started for ${source.name}.`));
+    } else {
+      this.error.set(
+        result.validationErrors[0]?.message ??
+          firstMessage(result, 'Ingestion could not be started.'),
       );
     }
   }

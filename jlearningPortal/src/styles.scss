@@ -492,6 +492,27 @@ a {
   margin-bottom: var(--space-1);
 }
 
+.run-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.run-summary dt {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.run-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

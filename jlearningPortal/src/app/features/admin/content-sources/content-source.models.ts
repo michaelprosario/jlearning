@@ -9,6 +9,12 @@ export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   ATOM: 'Atom feed',
 };
 
+export const LAST_RESULT_LABELS: Record<LastResult, string> = {
+  SUCCEEDED: 'Succeeded',
+  NOT_MODIFIED: 'Not modified',
+  FAILED: 'Failed',
+};
+
 export const SOURCE_TYPES = Object.keys(SOURCE_TYPE_LABELS) as SourceType[];
 
 export interface ContentSource {

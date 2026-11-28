@@ -313,7 +313,7 @@ Every podcast list in the app uses the same row so the UI and API stay consisten
 
 **Acceptance criteria**
 - **Run now:** I can start ingestion for one source or for all active sources. If a run is already in progress, the request is rejected with "Ingestion already running" instead of starting a second run at the same time.
-- Adding a new source starts ingestion for that source automatically.
+- Adding a new source starts ingestion for that source automatically. If another run is in progress, the source is still added and the admin is told to use **Run now** when that run finishes (see D6).
 - **Run history:** a list of runs showing trigger (scheduled or manual), start and end times, status (`RUNNING`, `SUCCEEDED`, `PARTIALLY_FAILED` or `FAILED`), and totals.
 - **Run detail:** per-source counts of items added, updated, skipped and failed, with error messages for failed sources.
 - Sources that fail 3 runs in a row are flagged as **unhealthy** in the source list (ADM-01).
@@ -389,7 +389,7 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 
 **Acceptance criteria**
 - RSS 2.0 (including iTunes podcast extensions) and Atom 1.0 are both supported, using a proven parser library (e.g. Rome).
-- **RSS mapping:** `<guid>` becomes the external ID (if there's no guid, use a hash of the link plus the publish date); `<title>`; `<pubDate>` becomes the content date; `<description>` or `<content:encoded>`; `<enclosure url type length>` becomes the playback info; `<itunes:duration>`, `<itunes:keywords>` and `<category>` become tags.
+- **RSS mapping:** `<guid>` becomes the external ID (if there's no guid, use a hash of the link plus the publish date); `<title>`; `<pubDate>` becomes the content date; `<description>` or `<content:encoded>`; `<enclosure url type length>` becomes the playback info (the first audio or video enclosure); `<itunes:duration>` becomes the duration; `<itunes:keywords>` and `<category>` become tags.
 - **Atom mapping:** `<id>` becomes the external ID; `<title>`; `<published>` (or `<updated>`) becomes the content date; `<summary>` or `<content>`; `<link rel="enclosure">` becomes the playback info; `<link rel="alternate">` becomes the original link; `<category term>` becomes tags.
 - Media type comes from the enclosure's MIME type: `audio/*` is `AUDIO` and `video/*` is `VIDEO`. An entry with no enclosure is still imported, as link-only.
 - Conditional HTTP requests (`ETag` and `If-Modified-Since`) are sent, so a feed that hasn't changed is skipped cheaply.
@@ -454,9 +454,9 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 
 ## Suggested MVP release slices
 
-1. **Slice 1: Foundations.** LRN-01, LRN-02, NFR-07, ADM-01
+1. **Slice 1: Foundations.** LRN-01, LRN-02, NFR-07, ADM-01 — *implemented*
    - Follow-up in the MVP: LRN-13 (password reset)
-2. **Slice 2: Ingestion.** ING-01, ING-02, ING-03, ING-04, ADM-03
+2. **Slice 2: Ingestion.** ING-01, ING-02, ING-03, ING-04, ADM-03 — *implemented*. Items are stored with `needsEmbedding = true`; ING-05 embeds them in slice 4.
 3. **Slice 3: Core learning loop.** LRN-03 (keyword search), LRN-04, LRN-06, LRN-07, LRN-08
 4. **Slice 4: Embeddings and personalization.** ING-05, LRN-09, LRN-03 semantic search, LRN-10, LRN-11, LRN-12, ADM-02
 5. **Post-MVP.** YouTube API backfill, recommendations, email verification at registration, an external identity provider through OAuth2/OIDC
@@ -472,6 +472,8 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 | D3 | The MVP uses local username and password accounts, and the platform issues its own JWTs. | Answered: "yes. this feels like a good place to start". Moving to OAuth2/OIDC is post-MVP. |
 | D4 | Password reset is part of the MVP. | See LRN-13. |
 | D5 | Email verification at registration is deferred until after the MVP. | Answered: "email verification can be implemented later". |
+| D6 | A new source's first ingestion is not queued when another run holds the ingestion lock. | Slice 2 choice. The admin sees a message and can use Run now; queuing can be added if this proves annoying. |
+| D7 | YouTube Shorts are recognised by their `/shorts/` link; "upcoming" videos are those dated in the future. | The public feed has no explicit live or premiere flag. Both filters can be turned off in config. |
 
 ---
 

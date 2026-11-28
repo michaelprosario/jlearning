@@ -117,9 +117,9 @@ public class SafeHttpFetcher {
         try {
             return client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (HttpTimeoutException e) {
-            throw new FeedFetchException("Timed out fetching " + uri.getHost(), e);
+            throw new FeedFetchException("Timed out fetching " + uri.getHost(), e, true);
         } catch (IOException e) {
-            throw new FeedFetchException("Network error fetching " + uri.getHost() + ": " + e.getMessage(), e);
+            throw new FeedFetchException("Network error fetching " + uri.getHost() + ": " + e.getMessage(), e, true);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new FeedFetchException("Fetch interrupted", e);
@@ -135,7 +135,7 @@ public class SafeHttpFetcher {
             }
             return data;
         } catch (IOException e) {
-            throw new FeedFetchException("Error reading response: " + e.getMessage(), e);
+            throw new FeedFetchException("Error reading response: " + e.getMessage(), e, true);
         }
     }
 

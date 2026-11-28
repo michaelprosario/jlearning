@@ -161,14 +161,17 @@ classDiagram
         +IngestionTrigger trigger
         +UUID triggeredBy
         +UUID scopeSourceId
+        +String scopeSourceName
         +RunStatus status
         +Instant startedAt
         +Instant finishedAt
         +RunTotals totals
         +List~SourceRunResult~ sourceResults
+        +String failureReason
         +String embeddingModel
         +addSourceResult(SourceRunResult)
         +complete(Instant now)
+        +abort(String reason, Instant now)
     }
 
     %% ───────────── Value objects ─────────────
@@ -343,6 +346,7 @@ classDiagram
 | `ContentItem` | `textForEmbedding` joins title, source name, tags, and the description with HTML stripped. | ING-05 |
 | `ContentItem` | The item needs re-embedding when `embedding == null`, when `needsEmbedding` is set, or when `embedding.model` differs from the configured model. | ING-05 |
 | `IngestionRun` | `complete()` sets the status to `SUCCEEDED` if every source succeeded or was not modified, `FAILED` if every source failed, and `PARTIALLY_FAILED` otherwise. | ING-01 |
+| `IngestionRun` | When a run takes the ingestion lock, any run still marked `RUNNING` came from a process that stopped, so it is closed as `FAILED` with an "interrupted" reason. | ING-01, ADM-03 |
 
 ### Core ports (interfaces defined in Core, implemented in Infrastructure)
 
@@ -522,11 +526,13 @@ erDiagram
         string trigger "SCHEDULED, MANUAL, SOURCE_ADDED"
         uuid triggeredBy FK "users.Id, null when scheduled"
         uuid scopeSourceId FK "null means all sources"
+        string scopeSourceName "denormalized for the run history"
         string status "RUNNING, SUCCEEDED, PARTIALLY_FAILED, FAILED"
         date startedAt
         date finishedAt
         object totals "sourcesProcessed, sourcesFailed, added, updated, skipped, failed"
         array sourceResults "embedded SourceRunResult list"
+        string failureReason "set when the run stopped early"
         string embeddingModel
     }
 

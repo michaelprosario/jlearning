@@ -161,7 +161,11 @@ export class ContentSourceFormPage implements OnInit {
         }
         return serverErrors(f, result);
       }
-      await this.router.navigateByUrl('/admin/content-sources');
+      await this.router.navigateByUrl('/admin/content-sources', {
+        state: {
+          notice: firstMessage(result, id ? 'Content source updated.' : 'Content source added.'),
+        },
+      });
       return undefined;
     });
   }

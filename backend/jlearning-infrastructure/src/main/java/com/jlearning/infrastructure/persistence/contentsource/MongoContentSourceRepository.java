@@ -1,6 +1,7 @@
 package com.jlearning.infrastructure.persistence.contentsource;
 
 import com.jlearning.core.catalog.domain.ContentSource;
+import com.jlearning.core.catalog.domain.SourceStatus;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
 import com.jlearning.core.shared.PageRequest;
 import com.jlearning.core.shared.PageResult;
@@ -59,6 +60,13 @@ public class MongoContentSourceRepository implements ContentSourceRepository {
     public ContentSource save(ContentSource source) {
         return MongoErrorTranslator.translate(UNIQUE_FIELDS,
                 () -> mapper.toDomain(repository.save(mapper.toDocument(source))));
+    }
+
+    @Override
+    public List<ContentSource> findIngestible() {
+        Query query = new Query(where("status").is(SourceStatus.ACTIVE).and("ingestionEnabled").is(true))
+                .with(Sort.by("nameLower"));
+        return mongo.find(query, ContentSourceDocument.class).stream().map(mapper::toDomain).toList();
     }
 
     @Override

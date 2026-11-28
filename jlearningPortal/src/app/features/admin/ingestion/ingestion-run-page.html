@@ -1,0 +1,99 @@
+<p class="breadcrumb"><a routerLink="/admin/ingestion">← Ingestion runs</a></p>
+
+@if (error(); as message) {
+  <h1>Ingestion run</h1>
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+} @else if (run(); as r) {
+  <div class="page-header">
+    <h1>Run started {{ r.startedAt | date: 'medium' }}</h1>
+    <app-run-status-badge [status]="r.status" />
+  </div>
+
+  <dl class="run-summary">
+    <div>
+      <dt>Trigger</dt>
+      <dd>{{ triggerLabels[r.trigger] }}</dd>
+    </div>
+    <div>
+      <dt>Sources</dt>
+      <dd>{{ r.scopeSourceName ?? 'All active sources' }}</dd>
+    </div>
+    <div>
+      <dt>Finished</dt>
+      <dd>{{ r.finishedAt ? (r.finishedAt | date: 'medium') : 'In progress' }}</dd>
+    </div>
+    <div>
+      <dt>Items</dt>
+      <dd>
+        {{ r.totals.added }} added, {{ r.totals.updated }} updated, {{ r.totals.skipped }} skipped,
+        {{ r.totals.failed }} failed
+      </dd>
+    </div>
+  </dl>
+
+  @if (r.failureReason) {
+    <p class="alert alert--error" role="alert">{{ r.failureReason }}</p>
+  }
+
+  <div aria-live="polite">
+    @if (r.status === 'RUNNING') {
+      <p class="alert alert--info" role="status">
+        This run is in progress; the results below refresh on their own.
+      </p>
+    }
+  </div>
+
+  @if (r.sourceResults.length === 0) {
+    <div class="empty-state">
+      <h2>No sources processed</h2>
+      <p>
+        @if (r.status === 'RUNNING') {
+          Results appear here as each source finishes.
+        } @else {
+          There were no active sources with ingestion enabled.
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Results per source">
+      <table class="table">
+        <caption class="visually-hidden">
+          Results per source
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Source</th>
+            <th scope="col">Result</th>
+            <th scope="col">Added</th>
+            <th scope="col">Updated</th>
+            <th scope="col">Skipped</th>
+            <th scope="col">Failed</th>
+            <th scope="col">Time (s)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (result of r.sourceResults; track result.sourceId) {
+            <tr>
+              <th scope="row">
+                <span class="cell-title">{{ result.sourceName }}</span>
+                @for (message of result.errors; track $index) {
+                  <span class="cell-sub" [class.text-danger]="result.status === 'FAILED'">{{
+                    message
+                  }}</span>
+                }
+              </th>
+              <td><app-run-status-badge [status]="result.status" /></td>
+              <td>{{ result.added }}</td>
+              <td>{{ result.updated }}</td>
+              <td>{{ result.skipped }}</td>
+              <td [class.text-danger]="result.failed > 0">{{ result.failed }}</td>
+              <td>{{ seconds(result.durationMs) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else {
+  <p role="status">Loading run…</p>
+}

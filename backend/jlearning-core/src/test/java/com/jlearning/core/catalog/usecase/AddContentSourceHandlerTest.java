@@ -4,6 +4,7 @@ import com.jlearning.core.catalog.domain.FeedFormat;
 import com.jlearning.core.catalog.domain.SourceStatus;
 import com.jlearning.core.catalog.domain.SourceType;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.catalog.port.NewSourceIngestion;
 import com.jlearning.core.catalog.port.YouTubeChannelResolver;
 import com.jlearning.core.shared.Result;
 import com.jlearning.core.shared.UniqueConstraintViolationException;
@@ -16,7 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +35,8 @@ class AddContentSourceHandlerTest {
     private StubFeedInspector inspector;
     private FeedValidator feedValidator;
     private AddContentSourceHandler handler;
+    private final List<UUID> ingestionRequests = new ArrayList<>();
+    private NewSourceIngestion.Outcome ingestionOutcome = NewSourceIngestion.Outcome.STARTED;
 
     @BeforeEach
     void setUp() {
@@ -38,8 +44,12 @@ class AddContentSourceHandlerTest {
         inspector = new StubFeedInspector().feed(RSS_URL, FeedFormat.RSS, "SE Radio");
         YouTubeChannelResolver resolver = url -> Optional.empty();
         feedValidator = new FeedValidator(inspector, resolver);
+        NewSourceIngestion firstIngestion = id -> {
+            ingestionRequests.add(id);
+            return ingestionOutcome;
+        };
         handler = new AddContentSourceHandler(sources, feedValidator, new SequentialIds(),
-                new FixedClock(Instant.parse("2026-11-27T10:00:00Z")));
+                new FixedClock(Instant.parse("2026-11-27T10:00:00Z")), firstIngestion);
     }
 
     private AddContentSourceCommand command(String name, String locator) {
@@ -106,10 +116,50 @@ class AddContentSourceHandlerTest {
         ContentSourceRepository racing = mock(ContentSourceRepository.class);
         when(racing.save(any())).thenThrow(new UniqueConstraintViolationException("feedLocator", null));
         AddContentSourceHandler racingHandler = new AddContentSourceHandler(racing, feedValidator,
-                new SequentialIds(), new FixedClock(Instant.now()));
+                new SequentialIds(), new FixedClock(Instant.now()), NewSourceIngestion.NONE);
 
         Result<ContentSourceView> result = racingHandler.handle(command("SE Radio", RSS_URL));
 
         assertThat(result.getValidationErrors()).extracting(ValidationError::field).containsExactly("feedLocator");
+    }
+
+    @Test
+    void addingASourceStartsItsFirstIngestion() {
+        Result<ContentSourceView> result = handler.handle(command("SE Radio", RSS_URL));
+
+        assertThat(ingestionRequests).containsExactly(result.getValue().id());
+        assertThat(result.getMessages()).containsExactly("Content source added. Its first ingestion has started.");
+    }
+
+    @Test
+    void whenAnotherRunIsInProgressTheSourceIsStillAddedAndTheAdminIsTold() {
+        ingestionOutcome = NewSourceIngestion.Outcome.ALREADY_RUNNING;
+
+        Result<ContentSourceView> result = handler.handle(command("SE Radio", RSS_URL));
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getMessages().get(0)).contains("Another ingestion run is in progress");
+    }
+
+    @Test
+    void aPausedSourceIsNotIngested() {
+        Result<ContentSourceView> result = handler.handle(
+                new AddContentSourceCommand("SE Radio", null, "RSS", RSS_URL, false, false));
+
+        assertThat(ingestionRequests).isEmpty();
+        assertThat(result.getMessages().get(0)).contains("Ingestion is paused");
+    }
+
+    @Test
+    void aFailureToStartIngestionDoesNotFailTheAdd() {
+        handler = new AddContentSourceHandler(sources, feedValidator, new SequentialIds(),
+                new FixedClock(Instant.now()), id -> {
+                    throw new IllegalStateException("lock store down");
+                });
+
+        Result<ContentSourceView> result = handler.handle(command("SE Radio", RSS_URL));
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(sources.sources).hasSize(1);
     }
 }

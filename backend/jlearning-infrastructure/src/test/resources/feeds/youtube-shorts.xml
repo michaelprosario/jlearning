@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>Java Talks</title>
+ <entry>
+  <id>yt:video:short000001</id>
+  <yt:videoId>short000001</yt:videoId>
+  <title>A quick tip</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/short000001"/>
+  <published>2026-11-20T15:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:future00001</id>
+  <yt:videoId>future00001</yt:videoId>
+  <title>Upcoming premiere</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=future00001"/>
+  <published>2027-01-01T15:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:regular0001</id>
+  <title>Regular video without yt:videoId</title>
+  <published>2026-11-19T15:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>tag:example.com,2026:broken</id>
+  <title>Not a video</title>
+ </entry>
+</feed>

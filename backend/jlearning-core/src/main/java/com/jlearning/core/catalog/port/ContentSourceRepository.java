@@ -6,6 +6,7 @@ import com.jlearning.core.catalog.domain.SourceType;
 import com.jlearning.core.shared.PageRequest;
 import com.jlearning.core.shared.PageResult;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +25,9 @@ public interface ContentSourceRepository {
      * @throws com.jlearning.core.shared.StaleEntityException if the source changed since it was loaded
      */
     ContentSource save(ContentSource source);
+
+    /** Every active source with ingestion enabled, ordered by name (ING-01). */
+    List<ContentSource> findIngestible();
 
     /** Admin search over all sources, including inactive ones, ordered by name. */
     PageResult<ContentSource> search(Criteria criteria, PageRequest page);

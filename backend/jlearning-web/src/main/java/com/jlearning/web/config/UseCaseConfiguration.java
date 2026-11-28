@@ -1,5 +1,6 @@
 package com.jlearning.web.config;
 
+import com.jlearning.core.catalog.port.ContentItemRepository;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
 import com.jlearning.core.catalog.port.FeedInspector;
 import com.jlearning.core.catalog.port.YouTubeChannelResolver;
@@ -12,6 +13,17 @@ import com.jlearning.core.catalog.usecase.SearchContentSourcesAdminHandler;
 import com.jlearning.core.catalog.usecase.SetSourceIngestionEnabledHandler;
 import com.jlearning.core.catalog.usecase.UpdateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.ValidateContentSourceFeedHandler;
+import com.jlearning.core.ingestion.port.ContentFeedProvider;
+import com.jlearning.core.ingestion.port.IngestionLock;
+import com.jlearning.core.ingestion.port.IngestionObserver;
+import com.jlearning.core.ingestion.port.IngestionRunRepository;
+import com.jlearning.core.ingestion.usecase.BackgroundIngestion;
+import com.jlearning.core.ingestion.usecase.GetIngestionRunDetailsHandler;
+import com.jlearning.core.ingestion.usecase.GetIngestionRunsHandler;
+import com.jlearning.core.ingestion.usecase.IngestContentSourcesHandler;
+import com.jlearning.core.ingestion.usecase.IngestionRunner;
+import com.jlearning.core.ingestion.usecase.SourceIngester;
+import com.jlearning.core.ingestion.usecase.TriggerIngestionHandler;
 import com.jlearning.core.identity.port.PasswordHasher;
 import com.jlearning.core.identity.port.TokenIssuer;
 import com.jlearning.core.identity.port.UserRepository;
@@ -19,10 +31,13 @@ import com.jlearning.core.identity.usecase.LoginHandler;
 import com.jlearning.core.identity.usecase.LogoutHandler;
 import com.jlearning.core.identity.usecase.RegisterLearnerHandler;
 import com.jlearning.core.identity.usecase.SeedAdminHandler;
+import com.jlearning.core.shared.port.BackgroundTasks;
 import com.jlearning.core.shared.port.Clock;
 import com.jlearning.core.shared.port.IdGenerator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
 
 /** Wires the framework-free Core use cases to their Infrastructure adapters. */
 @Configuration
@@ -64,8 +79,8 @@ public class UseCaseConfiguration {
 
     @Bean
     AddContentSourceHandler addContentSourceHandler(ContentSourceRepository sources, FeedValidator validator,
-                                                    IdGenerator ids, Clock clock) {
-        return new AddContentSourceHandler(sources, validator, ids, clock);
+                                                    IdGenerator ids, Clock clock, BackgroundIngestion ingestion) {
+        return new AddContentSourceHandler(sources, validator, ids, clock, ingestion);
     }
 
     @Bean
@@ -97,5 +112,44 @@ public class UseCaseConfiguration {
     @Bean
     SearchContentSourcesAdminHandler searchContentSourcesAdminHandler(ContentSourceRepository sources) {
         return new SearchContentSourcesAdminHandler(sources);
+    }
+
+    // Ingestion
+
+    @Bean
+    SourceIngester sourceIngester(List<ContentFeedProvider> providers, ContentSourceRepository sources,
+                                  ContentItemRepository items, IdGenerator ids, Clock clock) {
+        return new SourceIngester(providers, sources, items, ids, clock);
+    }
+
+    @Bean
+    IngestionRunner ingestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
+                                    SourceIngester ingester, IngestionObserver observer, IdGenerator ids, Clock clock) {
+        return new IngestionRunner(sources, runs, lock, ingester, observer, ids, clock);
+    }
+
+    @Bean
+    BackgroundIngestion backgroundIngestion(IngestionRunner runner, BackgroundTasks tasks) {
+        return new BackgroundIngestion(runner, tasks);
+    }
+
+    @Bean
+    IngestContentSourcesHandler ingestContentSourcesHandler(IngestionRunner runner) {
+        return new IngestContentSourcesHandler(runner);
+    }
+
+    @Bean
+    TriggerIngestionHandler triggerIngestionHandler(BackgroundIngestion ingestion) {
+        return new TriggerIngestionHandler(ingestion);
+    }
+
+    @Bean
+    GetIngestionRunsHandler getIngestionRunsHandler(IngestionRunRepository runs) {
+        return new GetIngestionRunsHandler(runs);
+    }
+
+    @Bean
+    GetIngestionRunDetailsHandler getIngestionRunDetailsHandler(IngestionRunRepository runs) {
+        return new GetIngestionRunDetailsHandler(runs);
     }
 }
