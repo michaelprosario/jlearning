@@ -154,6 +154,11 @@ For most applications:
 ### Vector embedding and query
 - using open source embedding model like bge-small-en-v1.5
 
+
+### Domain entity design
+- all domain entities should use GUID for all entities
+- all domain entities have an id column named "Id"
+
 ---
 
 ## Testing

@@ -1,0 +1,9 @@
+# Local development only: `mvn -pl jlearning-web spring-boot:run -Dspring-boot.run.profiles=local`
+jlearning:
+  security:
+    jwt:
+      secret: local-development-secret-change-me-0123456789
+  seed-admin:
+    username: admin
+    email: admin@jlearning.local
+    password: change-me-admin-password

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Cast</title>
+  <subtitle>Audio about the web</subtitle>
+  <id>urn:uuid:60a76c80-d399-11d9-b93C-0003939e0af6</id>
+  <updated>2026-11-22T18:30:02Z</updated>
+  <link href="https://example.org/"/>
+  <entry>
+    <title>Episode 12</title>
+    <id>urn:uuid:1225c695-cfb8-4ebb-aaaa-80da344efa6a</id>
+    <updated>2026-11-22T18:30:02Z</updated>
+    <link rel="alternate" href="https://example.org/12"/>
+    <link rel="enclosure" type="audio/mpeg" length="1337" href="https://example.org/12.mp3"/>
+    <summary>Twelfth episode.</summary>
+  </entry>
+</feed>

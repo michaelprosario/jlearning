@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: jlearning
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/jlearning}
+      # Rule R4: GUIDs are stored as BSON binary subtype 4.
+      uuid-representation: standard
+      auto-index-creation: false
+
+jlearning:
+  security:
+    jwt:
+      # HMAC-SHA256 key, at least 32 bytes. Required: there is no default outside the "local" profile.
+      secret: ${JWT_SECRET:}
+      issuer: jlearning
+      access-token-ttl: 1h
+  seed-admin:
+    username: ${SEED_ADMIN_USERNAME:admin}
+    email: ${SEED_ADMIN_EMAIL:}
+    password: ${SEED_ADMIN_PASSWORD:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  feed:
+    fetch:
+      connect-timeout: 10s
+      request-timeout: 30s
+      max-bytes: 10485760
+      max-redirects: 5
+      allow-private-networks: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

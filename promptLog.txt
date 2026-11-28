@@ -58,3 +58,9 @@ admin should have ability to manage content sources.
 
 need a process to execute ingestion of items from content sources.  we need to update this process daily.   the ingestion process should embed content items using open source embedding
 
+===
+
+Update README.md
+- As a novice java engineer, help me understand how to run the backend
+- As a novice angular dev, help me understand how to run the front-end
+

@@ -1,0 +1,101 @@
+package com.jlearning.web.config;
+
+import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.catalog.port.FeedInspector;
+import com.jlearning.core.catalog.port.YouTubeChannelResolver;
+import com.jlearning.core.catalog.usecase.AddContentSourceHandler;
+import com.jlearning.core.catalog.usecase.DeactivateContentSourceHandler;
+import com.jlearning.core.catalog.usecase.FeedValidator;
+import com.jlearning.core.catalog.usecase.GetContentSourceAdminHandler;
+import com.jlearning.core.catalog.usecase.ReactivateContentSourceHandler;
+import com.jlearning.core.catalog.usecase.SearchContentSourcesAdminHandler;
+import com.jlearning.core.catalog.usecase.SetSourceIngestionEnabledHandler;
+import com.jlearning.core.catalog.usecase.UpdateContentSourceHandler;
+import com.jlearning.core.catalog.usecase.ValidateContentSourceFeedHandler;
+import com.jlearning.core.identity.port.PasswordHasher;
+import com.jlearning.core.identity.port.TokenIssuer;
+import com.jlearning.core.identity.port.UserRepository;
+import com.jlearning.core.identity.usecase.LoginHandler;
+import com.jlearning.core.identity.usecase.LogoutHandler;
+import com.jlearning.core.identity.usecase.RegisterLearnerHandler;
+import com.jlearning.core.identity.usecase.SeedAdminHandler;
+import com.jlearning.core.shared.port.Clock;
+import com.jlearning.core.shared.port.IdGenerator;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Wires the framework-free Core use cases to their Infrastructure adapters. */
+@Configuration
+public class UseCaseConfiguration {
+
+    // Identity
+
+    @Bean
+    RegisterLearnerHandler registerLearnerHandler(UserRepository users, PasswordHasher hasher, IdGenerator ids, Clock clock) {
+        return new RegisterLearnerHandler(users, hasher, ids, clock);
+    }
+
+    @Bean
+    LoginHandler loginHandler(UserRepository users, PasswordHasher hasher, TokenIssuer tokens, Clock clock) {
+        return new LoginHandler(users, hasher, tokens, clock);
+    }
+
+    @Bean
+    LogoutHandler logoutHandler() {
+        return new LogoutHandler();
+    }
+
+    @Bean
+    SeedAdminHandler seedAdminHandler(UserRepository users, PasswordHasher hasher, IdGenerator ids, Clock clock) {
+        return new SeedAdminHandler(users, hasher, ids, clock);
+    }
+
+    // Catalog administration
+
+    @Bean
+    FeedValidator feedValidator(FeedInspector inspector, YouTubeChannelResolver resolver) {
+        return new FeedValidator(inspector, resolver);
+    }
+
+    @Bean
+    ValidateContentSourceFeedHandler validateContentSourceFeedHandler(FeedValidator validator) {
+        return new ValidateContentSourceFeedHandler(validator);
+    }
+
+    @Bean
+    AddContentSourceHandler addContentSourceHandler(ContentSourceRepository sources, FeedValidator validator,
+                                                    IdGenerator ids, Clock clock) {
+        return new AddContentSourceHandler(sources, validator, ids, clock);
+    }
+
+    @Bean
+    UpdateContentSourceHandler updateContentSourceHandler(ContentSourceRepository sources, FeedValidator validator,
+                                                          Clock clock) {
+        return new UpdateContentSourceHandler(sources, validator, clock);
+    }
+
+    @Bean
+    DeactivateContentSourceHandler deactivateContentSourceHandler(ContentSourceRepository sources, Clock clock) {
+        return new DeactivateContentSourceHandler(sources, clock);
+    }
+
+    @Bean
+    ReactivateContentSourceHandler reactivateContentSourceHandler(ContentSourceRepository sources, Clock clock) {
+        return new ReactivateContentSourceHandler(sources, clock);
+    }
+
+    @Bean
+    SetSourceIngestionEnabledHandler setSourceIngestionEnabledHandler(ContentSourceRepository sources, Clock clock) {
+        return new SetSourceIngestionEnabledHandler(sources, clock);
+    }
+
+    @Bean
+    GetContentSourceAdminHandler getContentSourceAdminHandler(ContentSourceRepository sources) {
+        return new GetContentSourceAdminHandler(sources);
+    }
+
+    @Bean
+    SearchContentSourcesAdminHandler searchContentSourcesAdminHandler(ContentSourceRepository sources) {
+        return new SearchContentSourcesAdminHandler(sources);
+    }
+}

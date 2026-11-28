@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"/>
+ <id>yt:channel:abcdefghijklmnopqrstuv</id>
+ <yt:channelId>abcdefghijklmnopqrstuv</yt:channelId>
+ <title>Java Talks</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"/>
+ <author><name>Java Talks</name><uri>https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv</uri></author>
+ <published>2015-01-01T00:00:00+00:00</published>
+ <entry>
+  <id>yt:video:vid00000001</id>
+  <yt:videoId>vid00000001</yt:videoId>
+  <yt:channelId>UCabcdefghijklmnopqrstuv</yt:channelId>
+  <title>Virtual Threads in Practice</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000001"/>
+  <published>2026-11-20T15:00:00+00:00</published>
+  <updated>2026-11-21T10:00:00+00:00</updated>
+  <media:group>
+   <media:title>Virtual Threads in Practice</media:title>
+   <media:content url="https://www.youtube.com/v/vid00000001?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/vid00000001/hqdefault.jpg" width="480" height="360"/>
+   <media:description>How virtual threads change server code.</media:description>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:vid00000002</id>
+  <yt:videoId>vid00000002</yt:videoId>
+  <title>Records and Sealed Types</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=vid00000002"/>
+  <published>2026-11-10T15:00:00+00:00</published>
+  <updated>2026-11-10T15:00:00+00:00</updated>
+ </entry>
+</feed>

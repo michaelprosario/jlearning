@@ -7,6 +7,17 @@ This document turns the stories in `userStories.md` into:
 
 It follows the Clean Architecture rules in `claude.md`. Domain types are plain Java (records or classes), and repositories are interfaces in Core. The persistence documents and MapStruct mappers live in Infrastructure.
 
+### Domain entity design rules
+
+| # | Rule | How it's applied |
+| :--- | :--- | :--- |
+| R1 | **Every domain entity uses a GUID for its identity.** | IDs are `java.util.UUID`. Foreign-key references to other entities (`userId`, `sourceId`, `contentItemId`, ...) are UUIDs too. No ObjectIds, sequences or natural keys are used as identity. |
+| R2 | **Every domain entity's ID property is named `Id`.** | All entities extend a common `Entity` base type that declares `UUID Id`. |
+| R3 | IDs are created in the domain, not by the database. | A core `IdGenerator` port produces the UUID when the entity is created, so the ID is known before saving. That makes commands idempotent and easy to unit test. The Infrastructure implementation uses time-ordered **UUIDv7**, which keeps index inserts sequential. UUIDv4 works too. |
+| R4 | In MongoDB, `Id` is stored in the document's `_id` field. | MongoDB requires every document's primary key to be `_id`, and generates an ObjectId there if it's missing. The persistence mapping (`@Id` on `Id`) writes the GUID into `_id`, so there's exactly one key and it's a GUID. UUIDs are stored as BSON binary subtype 4, with `spring.data.mongodb.uuid-representation=standard`. |
+
+Value objects such as `Playback`, `Embedding` and `SourceRunResult` are not entities, so they have no `Id`. `externalId` is the feed's own identifier for an item. It's a lookup key for de-duplication, not the item's identity.
+
 ---
 
 ## 1. Aggregates at a glance
@@ -31,10 +42,23 @@ Aggregates refer to each other **only by ID**, never by object reference. Bookma
 classDiagram
     direction LR
 
+    %% ───────────── Base type ─────────────
+    class Entity {
+        <<abstract>>
+        +UUID Id
+    }
+    Entity <|-- User
+    Entity <|-- PasswordResetToken
+    Entity <|-- ContentSource
+    Entity <|-- ContentItem
+    Entity <|-- Bookmark
+    Entity <|-- Subscription
+    Entity <|-- IngestionRun
+
     %% ───────────── Identity ─────────────
     class User {
         <<AggregateRoot>>
-        +UserId id
+        +UUID Id
         +Username username
         +EmailAddress email
         +PasswordHash passwordHash
@@ -52,8 +76,8 @@ classDiagram
 
     class PasswordResetToken {
         <<AggregateRoot>>
-        +TokenId id
-        +UserId userId
+        +UUID Id
+        +UUID userId
         +String tokenHash
         +Instant expiresAt
         +Instant usedAt
@@ -65,7 +89,7 @@ classDiagram
     %% ───────────── Catalog ─────────────
     class ContentSource {
         <<AggregateRoot>>
-        +SourceId id
+        +UUID Id
         +String name
         +String description
         +SourceType type
@@ -86,9 +110,9 @@ classDiagram
 
     class ContentItem {
         <<AggregateRoot>>
-        +ContentItemId id
-        +SourceId sourceId
-        +ExternalId externalId
+        +UUID Id
+        +UUID sourceId
+        +String externalId
         +String title
         +String description
         +Instant contentDate
@@ -116,27 +140,27 @@ classDiagram
     %% ───────────── Learner activity ─────────────
     class Bookmark {
         <<AggregateRoot>>
-        +BookmarkId id
-        +UserId userId
-        +ContentItemId contentItemId
+        +UUID Id
+        +UUID userId
+        +UUID contentItemId
         +Instant createdAt
     }
 
     class Subscription {
         <<AggregateRoot>>
-        +SubscriptionId id
-        +UserId userId
-        +SourceId sourceId
+        +UUID Id
+        +UUID userId
+        +UUID sourceId
         +Instant createdAt
     }
 
     %% ───────────── Ingestion ─────────────
     class IngestionRun {
         <<AggregateRoot>>
-        +RunId id
+        +UUID Id
         +IngestionTrigger trigger
-        +UserId triggeredBy
-        +SourceId scopeSourceId
+        +UUID triggeredBy
+        +UUID scopeSourceId
         +RunStatus status
         +Instant startedAt
         +Instant finishedAt
@@ -186,7 +210,7 @@ classDiagram
     }
     class SourceRunResult {
         <<ValueObject>>
-        +SourceId sourceId
+        +UUID sourceId
         +String sourceName
         +SourceRunStatus status
         +int added
@@ -209,7 +233,7 @@ classDiagram
     }
     class FeedEntry {
         <<ValueObject>>
-        +ExternalId externalId
+        +String externalId
         +String title
         +String description
         +Instant publishedAt
@@ -378,6 +402,11 @@ classDiagram
     class Clock {
         <<interface>>
     }
+    class IdGenerator {
+        <<interface>>
+        +newId() UUID
+    }
+    IdGenerator <|.. UuidV7IdGenerator : infra
 
     ContentFeedProvider <|.. YouTubeFeedProvider : infra
     ContentFeedProvider <|.. RssFeedProvider : infra
@@ -402,7 +431,7 @@ erDiagram
     content_items ||--o{ bookmarks : "contentItemId"
 
     users {
-        ObjectId _id PK
+        uuid Id PK "stored in _id"
         string username UK "stored lowercase"
         string email UK "stored lowercase"
         string passwordHash "BCrypt or Argon2"
@@ -417,8 +446,8 @@ erDiagram
     }
 
     password_reset_tokens {
-        ObjectId _id PK
-        ObjectId userId FK
+        uuid Id PK "stored in _id"
+        uuid userId FK
         string tokenHash UK "SHA-256 of the token"
         date expiresAt "TTL index"
         date usedAt
@@ -427,7 +456,7 @@ erDiagram
     }
 
     content_sources {
-        ObjectId _id PK
+        uuid Id PK "stored in _id"
         string name UK
         string nameLower "for case-insensitive uniqueness"
         string description
@@ -445,8 +474,8 @@ erDiagram
     }
 
     content_items {
-        ObjectId _id PK
-        ObjectId sourceId FK
+        uuid Id PK "stored in _id"
+        uuid sourceId FK
         string externalId "unique with sourceId"
         string sourceName "denormalized for lists"
         string sourceType "denormalized"
@@ -475,24 +504,24 @@ erDiagram
     }
 
     bookmarks {
-        ObjectId _id PK
-        ObjectId userId FK
-        ObjectId contentItemId FK
+        uuid Id PK "stored in _id"
+        uuid userId FK
+        uuid contentItemId FK
         date createdAt
     }
 
     subscriptions {
-        ObjectId _id PK
-        ObjectId userId FK
-        ObjectId sourceId FK
+        uuid Id PK "stored in _id"
+        uuid userId FK
+        uuid sourceId FK
         date createdAt
     }
 
     ingestion_runs {
-        ObjectId _id PK
+        uuid Id PK "stored in _id"
         string trigger "SCHEDULED, MANUAL, SOURCE_ADDED"
-        ObjectId triggeredBy FK "users._id, null when scheduled"
-        ObjectId scopeSourceId FK "null means all sources"
+        uuid triggeredBy FK "users.Id, null when scheduled"
+        uuid scopeSourceId FK "null means all sources"
         string status "RUNNING, SUCCEEDED, PARTIALLY_FAILED, FAILED"
         date startedAt
         date finishedAt
@@ -502,7 +531,7 @@ erDiagram
     }
 
     shedlock {
-        string _id PK "lock name, e.g. content-ingestion"
+        string _id PK "ShedLock library table, not a domain entity"
         date lockUntil
         date lockedAt
         string lockedBy
@@ -551,15 +580,18 @@ erDiagram
 | DM-8 | Items are never hard-deleted; `visibility` and the source `status` act as soft deletes. | Keeps bookmarks valid and follows the "items that drop out of a feed are kept" rule (ING-04). |
 | DM-9 | `version` fields on the mutable aggregates, for optimistic locking with Spring Data `@Version`. | Prevents an admin edit and an ingestion update to the same item from overwriting each other. |
 | DM-10 | Vector dimensions depend on the configured model. | Changing the model means rebuilding the vector index and running `ReembedContentItemsCommand`. `embeddingMeta.model` shows which items are stale. |
+| DM-11 | GUIDs (UUIDv7) are used for all entity IDs, generated in the domain (rules R1 to R4). | IDs don't depend on the database. They can be created before saving, which makes retried commands idempotent. Time-ordered UUIDv7 avoids the random index writes of UUIDv4. |
 
 ---
 
 ## 5. Example documents
 
+UUIDs are shown as strings for readability. In MongoDB they're stored as BSON binary subtype 4 in `_id` (rule R4), which `mongosh` displays as `UUID("…")`.
+
 **`content_sources`**
 ```json
 {
-  "_id": "6650f1...a1",
+  "_id": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1a01",
   "name": "Java Talks",
   "nameLower": "java talks",
   "description": "Conference talks about the JVM",
@@ -578,8 +610,8 @@ erDiagram
 **`content_items`** (an RSS audio episode)
 ```json
 {
-  "_id": "6650f2...b7",
-  "sourceId": "6650f1...c3",
+  "_id": "0193a1c3-0f5a-7d22-8b3c-5e6f7a8b9b07",
+  "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1c03",
   "externalId": "urn:uuid:4b1f...",
   "sourceName": "Software Engineering Radio",
   "sourceType": "RSS",
@@ -608,7 +640,7 @@ erDiagram
 **`ingestion_runs`**
 ```json
 {
-  "_id": "6651aa...01",
+  "_id": "0193a6f0-2a00-7e31-a4d2-1c2b3d4e5f01",
   "trigger": "SCHEDULED",
   "triggeredBy": null,
   "scopeSourceId": null,
@@ -617,9 +649,9 @@ erDiagram
   "finishedAt": "2026-11-27T02:04:31Z",
   "totals": { "sourcesProcessed": 3, "sourcesFailed": 1, "added": 2, "updated": 0, "skipped": 13, "failed": 0 },
   "sourceResults": [
-    { "sourceId": "6650f1...a1", "sourceName": "Java Talks", "status": "SUCCEEDED", "added": 2, "updated": 0, "skipped": 13, "failed": 0, "embedded": 2, "embeddingFailures": 0, "errors": [], "durationMs": 2140 },
-    { "sourceId": "6650f1...c3", "sourceName": "Software Engineering Radio", "status": "NOT_MODIFIED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": [], "durationMs": 180 },
-    { "sourceId": "6650f1...d9", "sourceName": "Broken Feed", "status": "FAILED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": ["HTTP 404 fetching feed"], "durationMs": 950 }
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1a01", "sourceName": "Java Talks", "status": "SUCCEEDED", "added": 2, "updated": 0, "skipped": 13, "failed": 0, "embedded": 2, "embeddingFailures": 0, "errors": [], "durationMs": 2140 },
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1c03", "sourceName": "Software Engineering Radio", "status": "NOT_MODIFIED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": [], "durationMs": 180 },
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1d09", "sourceName": "Broken Feed", "status": "FAILED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": ["HTTP 404 fetching feed"], "durationMs": 950 }
   ],
   "embeddingModel": "sentence-transformers/all-MiniLM-L6-v2"
 }
