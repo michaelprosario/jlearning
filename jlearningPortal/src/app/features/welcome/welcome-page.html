@@ -1,0 +1,70 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div class="hero__copy">
+      <p class="eyebrow">For software developers</p>
+      <h1 id="hero-title" class="hero__title">
+        Level up <span class="hero__highlight">between commits.</span>
+      </h1>
+      <p class="hero__lead">
+        jLearning brings the best engineering talks and developer podcasts into one searchable,
+        curated library. It is refreshed every day, and you can play everything right where you find
+        it.
+      </p>
+      <div class="hero__actions">
+        <a class="button button--primary button--large" routerLink="/register"
+          >Create your free account</a
+        >
+        <a class="button button--large" routerLink="/login">Sign in</a>
+      </div>
+      <ul class="hero__facts" aria-label="At a glance">
+        <li>YouTube, RSS and Atom</li>
+        <li>Video and audio</li>
+        <li>Updated daily</li>
+      </ul>
+    </div>
+
+    <app-welcome-preview />
+  </div>
+</section>
+
+<section class="section" aria-labelledby="benefits-title">
+  <div class="wrap">
+    <h2 id="benefits-title" class="section__title">Why developers use jLearning</h2>
+    <p class="section__lead">
+      Keeping up is part of the job. jLearning turns scattered feeds into a habit you can keep.
+    </p>
+    <ul class="benefits">
+      @for (benefit of benefits; track benefit.title) {
+        <li class="benefit">
+          <svg class="benefit__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path [attr.d]="benefit.icon" />
+          </svg>
+          <h3 class="benefit__title">{{ benefit.title }}</h3>
+          <p>{{ benefit.body }}</p>
+        </li>
+      }
+    </ul>
+  </div>
+</section>
+
+<section class="section section--alt" aria-labelledby="steps-title">
+  <div class="wrap">
+    <h2 id="steps-title" class="section__title">Up and running in a minute</h2>
+    <ol class="steps">
+      @for (step of steps; track step.title) {
+        <li class="step">
+          <h3 class="step__title">{{ step.title }}</h3>
+          <p>{{ step.body }}</p>
+        </li>
+      }
+    </ol>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="cta-title">
+  <div class="wrap cta">
+    <h2 id="cta-title" class="cta__title">Your next breakthrough is one talk away.</h2>
+    <p>Join jLearning and start your learning queue today.</p>
+    <a class="button button--primary button--large" routerLink="/register">Get started</a>
+  </div>
+</section>

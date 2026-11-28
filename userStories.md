@@ -435,6 +435,21 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 
 ---
 
+## Epic 8: Experience (Learner)
+
+### UX-01 — Responsive, dark-mode experience with a splash page · P1
+**As a** software developer visiting jLearning
+**I want** a responsive, intuitive dark-mode experience that works well on my phone, and a splash page that explains what jLearning offers
+**So that** I understand why to sign up and can learn comfortably on any device.
+
+**Acceptance criteria**
+- **Splash page:** signed-out visitors at `/` see a splash page that explains the benefits for software developers (one library across YouTube, RSS and Atom; curated sources; daily updates; search; bookmarks; in-page playback), how to get started, and links to create an account or sign in. Signed-in learners at `/` see Recent podcasts instead.
+- **Dark mode only:** the whole portal uses a dark theme, and native controls (inputs, audio player, scrollbars) render dark too.
+- **Palette:** colors come from Tea Green `#d6ffb7`, Lime Cream `#f5ff90`, Sunflower Gold `#ffc15e`, Amber Glow `#ff9f1c` and Deep Twilight `#080357`, defined once as CSS custom properties. Every text and background pair meets WCAG AA contrast (NFR-06).
+- **Mobile:** no horizontal scrolling at 320 px wide. Below 768 px the signed-in navigation folds into a "Menu" disclosure button (`aria-expanded`, closes on navigation or Escape). List actions become full-width buttons that are easy to tap.
+
+---
+
 ## Cross-cutting stories / non-functional requirements
 
 | ID | Story | Priority |

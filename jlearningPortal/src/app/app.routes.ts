@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, guestGuard } from './core/auth/auth.guards';
+import { adminGuard, authGuard, guestGuard, guestMatch } from './core/auth/auth.guards';
 
 export const routes: Routes = [
   {
@@ -56,6 +56,14 @@ export const routes: Routes = [
           ),
       },
     ],
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [guestMatch],
+    title: 'jLearning · Tech talks and podcasts for software developers',
+    data: { fullBleed: true },
+    loadComponent: () => import('./features/welcome/welcome-page').then((m) => m.WelcomePage),
   },
   {
     path: '',

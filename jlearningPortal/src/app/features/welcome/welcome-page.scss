@@ -1,0 +1,221 @@
+:host {
+  display: block;
+}
+
+.wrap {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+
+p {
+  color: var(--color-text-muted);
+}
+
+/* Hero */
+.hero {
+  padding: var(--space-16) 0 var(--space-12);
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(255 159 28 / 0.22), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 110%, rgb(214 255 183 / 0.12), transparent 60%),
+    var(--palette-deep-twilight);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-3);
+  color: var(--palette-tea-green);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero__title {
+  margin: 0 0 var(--space-4);
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.hero__highlight {
+  display: block;
+  background: linear-gradient(90deg, var(--palette-lime-cream), var(--palette-amber-glow));
+  background-clip: text;
+  color: transparent;
+}
+
+.hero__lead {
+  max-width: 36rem;
+  margin: 0 0 var(--space-8);
+  font-size: 1.125rem;
+  color: var(--color-text);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+
+  li::before {
+    content: '✓ ';
+    color: var(--palette-tea-green);
+  }
+}
+
+/* Sections */
+.section {
+  padding: var(--space-16) 0;
+}
+
+.section--alt {
+  background: var(--color-bg);
+  border-block: 1px solid var(--color-border);
+}
+
+.section__title {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+.section__lead {
+  max-width: 40rem;
+  margin: 0 0 var(--space-8);
+  font-size: 1.0625rem;
+}
+
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benefit {
+  --accent: var(--palette-amber-glow);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+
+  &:nth-child(4n + 2) {
+    --accent: var(--palette-tea-green);
+  }
+
+  &:nth-child(4n + 3) {
+    --accent: var(--palette-lime-cream);
+  }
+
+  &:nth-child(4n + 4) {
+    --accent: var(--palette-sunflower-gold);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.benefit__icon {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.benefit__title {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 1.125rem;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-6);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  counter-increment: step;
+
+  &::before {
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--palette-amber-glow);
+    color: var(--palette-deep-twilight);
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.step__title {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1.125rem;
+}
+
+.cta {
+  text-align: center;
+}
+
+.cta__title {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.cta p {
+  margin: 0 0 var(--space-6);
+}
+
+@media (max-width: 47.99rem) {
+  .hero {
+    padding: var(--space-8) 0;
+  }
+
+  .hero__grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+
+  .hero__actions .button {
+    flex: 1 1 100%;
+  }
+
+  .section {
+    padding: var(--space-12) 0;
+  }
+}

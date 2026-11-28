@@ -64,3 +64,12 @@ Update README.md
 - As a novice java engineer, help me understand how to run the backend
 - As a novice angular dev, help me understand how to run the front-end
 
+===
+
+As a user, I should have a responsive and intuitive user experience that works well on mobile.
+- create a well crafted splash screen that explains the benefits of the jlearning platform for software devs
+- experience should be a dark mode experience
+- experience should use the following colors
+
+{"Tea Green":"d6ffb7","Lime Cream":"f5ff90","Sunflower Gold":"ffc15e","Amber Glow":"ff9f1c","Deep Twilight":"080357"}
+

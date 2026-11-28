@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
 /** Learner features require a signed-in user (LRN-02). */
@@ -17,3 +17,9 @@ export const adminGuard: CanActivateFn = () =>
 /** Signed-in users skip the login and registration pages. */
 export const guestGuard: CanActivateFn = () =>
   inject(AuthService).isAuthenticated() ? inject(Router).createUrlTree(['/']) : true;
+
+/**
+ * Matches only for signed-out visitors, so `/` shows the splash page to guests and falls through
+ * to the Recent page for signed-in learners.
+ */
+export const guestMatch: CanMatchFn = () => !inject(AuthService).isAuthenticated();

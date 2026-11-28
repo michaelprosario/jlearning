@@ -26,4 +26,13 @@ describe('App', () => {
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('.site-nav')).toBeNull();
   });
+
+  it('offers sign in and registration when signed out', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const links = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.site-header__guest a'),
+    ].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/login', '/register']);
+  });
 });
