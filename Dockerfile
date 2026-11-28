@@ -10,7 +10,7 @@
 FROM node:24-alpine AS portal
 WORKDIR /src
 COPY jlearningPortal/package.json jlearningPortal/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY jlearningPortal/ ./
 RUN npx ng build
 
@@ -22,9 +22,9 @@ COPY backend/pom.xml backend/
 COPY backend/jlearning-core/pom.xml backend/jlearning-core/
 COPY backend/jlearning-infrastructure/pom.xml backend/jlearning-infrastructure/
 COPY backend/jlearning-web/pom.xml backend/jlearning-web/
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -f backend/pom.xml dependency:go-offline
+RUN mvn -B -q -f backend/pom.xml dependency:go-offline
 COPY backend/ backend/
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -f backend/pom.xml -DskipTests package \
+RUN mvn -B -q -f backend/pom.xml -DskipTests package \
  && cp backend/jlearning-web/target/jlearning-web-*.jar /src/app.jar
 
 # ---- 3. Runtime ----
