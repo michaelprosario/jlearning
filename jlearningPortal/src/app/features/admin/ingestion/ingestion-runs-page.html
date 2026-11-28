@@ -1,0 +1,129 @@
+<div class="page-header">
+  <h1>Ingestion</h1>
+  <button
+    class="button button--primary"
+    type="button"
+    [disabled]="starting() || anyRunning()"
+    (click)="runNow()"
+  >
+    {{ starting() ? 'Starting…' : 'Run now for all sources' }}
+  </button>
+</div>
+<p class="field-hint">
+  Ingestion imports new episodes from every active source once a day. Use Run now to import straight
+  away.
+  @if (anyRunning()) {
+    A run is in progress; this list refreshes on its own.
+  }
+</p>
+
+<div aria-live="polite">
+  @if (notice(); as message) {
+    <p class="alert alert--success" role="status">{{ message }}</p>
+  }
+</div>
+@if (error(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+}
+
+@if (loading() && !page()) {
+  <p role="status">Loading run history…</p>
+} @else if (page(); as result) {
+  @if (result.items.length === 0) {
+    <div class="empty-state">
+      <h2>No ingestion runs yet</h2>
+      <p>The first scheduled run happens overnight, or you can start one now.</p>
+    </div>
+  } @else {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Ingestion runs table">
+      <table class="table">
+        <caption class="visually-hidden">
+          Ingestion runs, newest first,
+          {{
+            result.totalItems
+          }}
+          total
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Started</th>
+            <th scope="col">Trigger</th>
+            <th scope="col">Sources</th>
+            <th scope="col">Status</th>
+            <th scope="col">Finished</th>
+            <th scope="col">Added</th>
+            <th scope="col">Updated</th>
+            <th scope="col">Skipped</th>
+            <th scope="col">Failed</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of result.items; track run.id) {
+            <tr>
+              <th scope="row">
+                <time [attr.datetime]="run.startedAt">{{ run.startedAt | date: 'medium' }}</time>
+              </th>
+              <td>{{ triggerLabels[run.trigger] }}</td>
+              <td>
+                <span class="cell-title">{{ scopeLabel(run) }}</span>
+                <span class="cell-sub"
+                  >{{ run.totals.sourcesProcessed }} processed
+                  @if (run.totals.sourcesFailed > 0) {
+                    , <span class="text-danger">{{ run.totals.sourcesFailed }} failed</span>
+                  }
+                </span>
+              </td>
+              <td><app-run-status-badge [status]="run.status" /></td>
+              <td>
+                @if (run.finishedAt) {
+                  <time [attr.datetime]="run.finishedAt">{{
+                    run.finishedAt | date: 'medium'
+                  }}</time>
+                } @else {
+                  <span class="cell-sub">In progress</span>
+                }
+              </td>
+              <td>{{ run.totals.added }}</td>
+              <td>{{ run.totals.updated }}</td>
+              <td>{{ run.totals.skipped }}</td>
+              <td [class.text-danger]="run.totals.failed > 0">{{ run.totals.failed }}</td>
+              <td class="row-actions">
+                <a
+                  class="button button--small"
+                  [routerLink]="['/admin/ingestion/runs', run.id]"
+                  [attr.aria-label]="
+                    'Details of the run started ' + (run.startedAt | date: 'medium')
+                  "
+                  >Details</a
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (pageCount() > 1) {
+      <nav class="pager" aria-label="Pagination">
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page === 0"
+          (click)="load(result.page - 1)"
+        >
+          Previous
+        </button>
+        <span>Page {{ result.page + 1 }} of {{ pageCount() }}</span>
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page + 1 >= pageCount()"
+          (click)="load(result.page + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+}

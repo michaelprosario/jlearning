@@ -1,0 +1,179 @@
+package com.jlearning.core.ingestion.usecase;
+
+import com.jlearning.core.catalog.domain.ContentSource;
+import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.ingestion.domain.IngestionRun;
+import com.jlearning.core.ingestion.domain.IngestionTrigger;
+import com.jlearning.core.ingestion.domain.SourceRunResult;
+import com.jlearning.core.ingestion.port.IngestionLock;
+import com.jlearning.core.ingestion.port.IngestionObserver;
+import com.jlearning.core.ingestion.port.IngestionRunRepository;
+import com.jlearning.core.shared.ErrorType;
+import com.jlearning.core.shared.Result;
+import com.jlearning.core.shared.port.Clock;
+import com.jlearning.core.shared.port.IdGenerator;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The ingestion process (ING-01), split in two so a manual run can be started on the request thread
+ * and executed in the background:
+ * <ol>
+ *   <li>{@link #start} checks the scope, takes the ingestion lock and records a {@code RUNNING} run.
+ *       If another run holds the lock it fails with "Ingestion already running".</li>
+ *   <li>{@link #execute} ingests each source on its own, so one failure doesn't stop the others,
+ *       saves progress after each source, completes the run and releases the lock.</li>
+ * </ol>
+ */
+public class IngestionRunner {
+
+    public static final String ALREADY_RUNNING = "Ingestion already running.";
+
+    private final ContentSourceRepository sources;
+    private final IngestionRunRepository runs;
+    private final IngestionLock lock;
+    private final SourceIngester ingester;
+    private final IngestionObserver observer;
+    private final IdGenerator ids;
+    private final Clock clock;
+
+    public IngestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
+                           SourceIngester ingester, IngestionObserver observer, IdGenerator ids, Clock clock) {
+        this.sources = sources;
+        this.runs = runs;
+        this.lock = lock;
+        this.ingester = ingester;
+        this.observer = observer == null ? IngestionObserver.NONE : observer;
+        this.ids = ids;
+        this.clock = clock;
+    }
+
+    /** A run that holds the ingestion lock and is waiting for {@link #execute}. */
+    public static final class StartedRun {
+        private final IngestionRun run;
+        private final IngestionLock.Lease lease;
+
+        private StartedRun(IngestionRun run, IngestionLock.Lease lease) {
+            this.run = run;
+            this.lease = lease;
+        }
+
+        public IngestionRun run() {
+            return run;
+        }
+    }
+
+    /**
+     * @param scopeSourceId the only source to ingest; null for every active, ingestion-enabled source
+     * @param triggeredBy   the admin who asked; null for scheduled and automatic runs
+     */
+    public Result<StartedRun> start(IngestionTrigger trigger, UUID scopeSourceId, UUID triggeredBy) {
+        if (trigger == null) {
+            return Result.invalid("trigger", "Trigger is required.");
+        }
+        ContentSource scope = null;
+        if (scopeSourceId != null) {
+            Optional<ContentSource> found = sources.findById(scopeSourceId);
+            if (found.isEmpty()) {
+                return Result.notFound("Content source not found.");
+            }
+            scope = found.get();
+            if (!scope.isActive()) {
+                return Result.invalid("sourceId", "This source is inactive. Reactivate it before running ingestion.");
+            }
+            if (!scope.isIngestionEnabled()) {
+                return Result.invalid("sourceId", "Ingestion is paused for this source. Resume it before running ingestion.");
+            }
+        }
+
+        Optional<IngestionLock.Lease> lease = lock.tryAcquire();
+        if (lease.isEmpty()) {
+            return Result.failure(ErrorType.CONFLICT, ALREADY_RUNNING);
+        }
+        try {
+            Instant now = clock.now();
+            closeAbandonedRuns(now);
+            IngestionRun run = IngestionRun.start(ids.newId(), trigger, triggeredBy, scopeSourceId,
+                    scope == null ? null : scope.getName(), now);
+            runs.save(run);
+            return Result.ok(new StartedRun(run, lease.get()));
+        } catch (RuntimeException e) {
+            lease.get().close();
+            throw e;
+        }
+    }
+
+    /** Ingests every source in the run's scope, completes the run and releases the lock. */
+    public IngestionRun execute(StartedRun started) {
+        IngestionRun run = started.run;
+        try {
+            for (UUID sourceId : targets(run)) {
+                // Reloaded one at a time: an admin may pause or deactivate a source mid-run.
+                Optional<ContentSource> source = sources.findById(sourceId).filter(ContentSource::isIngestible);
+                if (source.isEmpty()) {
+                    continue;
+                }
+                run.addSourceResult(ingestOne(source.get()));
+                runs.save(run);
+            }
+            run.complete(clock.now());
+        } catch (RuntimeException e) {
+            run.abort("Ingestion stopped unexpectedly: " + SourceIngester.describe(e), clock.now());
+        } finally {
+            try {
+                runs.save(run);
+            } finally {
+                started.lease.close();
+            }
+        }
+        try {
+            observer.runFinished(run);
+        } catch (RuntimeException ignored) {
+            // Logging and metrics must never change the outcome of a run.
+        }
+        return run;
+    }
+
+    /** Releases the lock and marks the run failed, for a run that was started but can't be executed. */
+    public void abandon(StartedRun started, String reason) {
+        try {
+            started.run.abort(reason, clock.now());
+            runs.save(started.run);
+        } finally {
+            started.lease.close();
+        }
+    }
+
+    private SourceRunResult ingestOne(ContentSource source) {
+        Instant began = clock.now();
+        try {
+            return ingester.ingest(source);
+        } catch (RuntimeException e) {
+            return SourceRunResult.failed(source.getId(), source.getName(),
+                    "Unexpected error: " + SourceIngester.describe(e),
+                    Duration.between(began, clock.now()).toMillis());
+        }
+    }
+
+    private List<UUID> targets(IngestionRun run) {
+        if (run.getScopeSourceId() != null) {
+            return List.of(run.getScopeSourceId());
+        }
+        return sources.findIngestible().stream().map(ContentSource::getId).toList();
+    }
+
+    /**
+     * Holding the lock proves no other run is executing, so any run still marked {@code RUNNING}
+     * belongs to a process that stopped part-way. Close it so the history doesn't show it forever.
+     */
+    private void closeAbandonedRuns(Instant now) {
+        for (IngestionRun stale : runs.findRunning()) {
+            stale.abort(IngestionRun.INTERRUPTED, now);
+            runs.save(stale);
+        }
+    }
+}

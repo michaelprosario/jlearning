@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title><![CDATA[Curated tech]]></title></head>
+  <body>
+    <outline text="Tech">
+      <outline text="Java">
+        <outline text="Inside Java" type="rss" xmlUrl="https://inside.java/feed.xml"/>
+      </outline>
+      <outline text="Kotlin" type="rss" XMLURL="https://talkingkotlin.example.com/rss" TITLE="Talking Kotlin"/>
+    </outline>
+    <outline text="Empty folder"/>
+    <outline text="Blank feed" type="rss" xmlUrl="  "/>
+  </body>
+</opml>

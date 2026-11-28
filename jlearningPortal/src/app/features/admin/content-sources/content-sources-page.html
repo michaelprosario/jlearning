@@ -1,0 +1,198 @@
+<div class="page-header">
+  <h1>Content sources</h1>
+  <div class="row-actions">
+    <a class="button" routerLink="/admin/ingestion">Ingestion runs</a>
+    <a class="button" routerLink="/admin/content-sources/import">Import OPML</a>
+    <a class="button button--primary" routerLink="/admin/content-sources/new">Add source</a>
+  </div>
+</div>
+
+<form class="filters" role="search" aria-label="Filter content sources" (submit)="onSearch($event)">
+  <div class="field">
+    <label for="filter-keyword">Keyword</label>
+    <input
+      id="filter-keyword"
+      type="search"
+      placeholder="Name or description"
+      [formField]="filterForm.keyword"
+    />
+  </div>
+  <div class="field">
+    <label for="filter-type">Type</label>
+    <select id="filter-type" [formField]="filterForm.sourceType">
+      <option value="">Any type</option>
+      @for (type of types; track type) {
+        <option [value]="type">{{ typeLabels[type] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-status">Status</label>
+    <select id="filter-status" [formField]="filterForm.status">
+      <option value="">Any status</option>
+      <option value="ACTIVE">Active</option>
+      <option value="INACTIVE">Inactive</option>
+    </select>
+  </div>
+  <div class="filters__actions">
+    <button class="button button--primary" type="submit">Search</button>
+    <button class="button" type="button" (click)="clearFilters()">Clear</button>
+  </div>
+</form>
+
+<div aria-live="polite">
+  @if (notice(); as message) {
+    <p class="alert alert--success" role="status">{{ message }}</p>
+  }
+</div>
+@if (error(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+}
+
+@if (loading() && !page()) {
+  <p role="status">Loading content sources…</p>
+} @else if (page(); as result) {
+  @if (result.items.length === 0) {
+    <div class="empty-state">
+      <h2>No content sources found</h2>
+      <p>Try a different search, or add a YouTube channel, playlist, RSS or Atom feed.</p>
+      <a class="button button--primary" routerLink="/admin/content-sources/new">Add source</a>
+    </div>
+  } @else {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Content sources table">
+      <table class="table">
+        <caption class="visually-hidden">
+          Content sources,
+          {{
+            result.totalItems
+          }}
+          total, sorted by name
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Type</th>
+            <th scope="col">Status</th>
+            <th scope="col">Ingestion</th>
+            <th scope="col">Last ingestion</th>
+            <th scope="col">Items</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (source of result.items; track source.id) {
+            <tr>
+              <th scope="row">
+                <span class="cell-title">{{ source.name }}</span>
+                <span class="cell-sub">{{ source.feedLocator }}</span>
+              </th>
+              <td>{{ typeLabels[source.sourceType] }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge--ok]="source.status === 'ACTIVE'"
+                  [class.badge--muted]="source.status === 'INACTIVE'"
+                >
+                  {{ source.status === 'ACTIVE' ? 'Active' : 'Inactive' }}
+                </span>
+                @if (source.unhealthy) {
+                  <span class="badge badge--danger">Unhealthy</span>
+                  <span class="cell-sub"
+                    >Failed {{ source.consecutiveFailures }} runs in a row</span
+                  >
+                }
+              </td>
+              <td>{{ source.ingestionEnabled ? 'Enabled' : 'Paused' }}</td>
+              <td>
+                @if (source.lastIngestionAt) {
+                  <time [attr.datetime]="source.lastIngestionAt">{{
+                    source.lastIngestionAt | date: 'medium'
+                  }}</time>
+                  <span
+                    class="cell-sub"
+                    [class.text-danger]="source.lastIngestionResult === 'FAILED'"
+                  >
+                    {{
+                      source.lastIngestionResult ? lastResultLabels[source.lastIngestionResult] : ''
+                    }}
+                  </span>
+                  @if (source.lastIngestionResult === 'FAILED' && source.lastIngestionError) {
+                    <span class="cell-sub text-danger">{{ source.lastIngestionError }}</span>
+                  }
+                } @else {
+                  <span class="cell-sub">Never run</span>
+                }
+              </td>
+              <td>{{ source.itemCount }}</td>
+              <td class="row-actions">
+                <a
+                  class="button button--small"
+                  [routerLink]="['/admin/content-sources', source.id, 'edit']"
+                  [attr.aria-label]="'Edit ' + source.name"
+                  >Edit</a
+                >
+                @if (source.status === 'ACTIVE' && source.ingestionEnabled) {
+                  <button
+                    class="button button--small"
+                    type="button"
+                    [disabled]="busyId() === source.id"
+                    (click)="runNow(source)"
+                    [attr.aria-label]="'Run ingestion now for ' + source.name"
+                  >
+                    Run now
+                  </button>
+                }
+                <button
+                  class="button button--small"
+                  type="button"
+                  [disabled]="busyId() === source.id"
+                  (click)="toggleIngestion(source)"
+                  [attr.aria-label]="
+                    (source.ingestionEnabled ? 'Pause ingestion for ' : 'Resume ingestion for ') +
+                    source.name
+                  "
+                >
+                  {{ source.ingestionEnabled ? 'Pause' : 'Resume' }}
+                </button>
+                <button
+                  class="button button--small"
+                  type="button"
+                  [disabled]="busyId() === source.id"
+                  [class.button--danger]="source.status === 'ACTIVE'"
+                  (click)="toggleActive(source)"
+                  [attr.aria-label]="
+                    (source.status === 'ACTIVE' ? 'Deactivate ' : 'Reactivate ') + source.name
+                  "
+                >
+                  {{ source.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (pageCount() > 1) {
+      <nav class="pager" aria-label="Pagination">
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page === 0"
+          (click)="load(result.page - 1)"
+        >
+          Previous
+        </button>
+        <span>Page {{ result.page + 1 }} of {{ pageCount() }}</span>
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page + 1 >= pageCount()"
+          (click)="load(result.page + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+}

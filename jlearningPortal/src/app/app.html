@@ -1,0 +1,71 @@
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" routerLink="/" aria-label="jLearning home">
+      <span class="brand__mark" aria-hidden="true">jL</span>
+      <span class="brand__name">j<span class="brand__accent">Learning</span></span>
+    </a>
+    @if (auth.user(); as user) {
+      <button
+        class="button button--small menu-toggle"
+        type="button"
+        aria-controls="site-menu"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu()"
+      >
+        <span class="menu-toggle__icon" aria-hidden="true"></span>
+        Menu
+      </button>
+      <div id="site-menu" class="site-menu" [class.is-open]="menuOpen()">
+        <nav class="site-nav" aria-label="Main">
+          <a
+            routerLink="/"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            >Recent</a
+          >
+          <a routerLink="/search" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+            >Search</a
+          >
+          <a routerLink="/bookmarks" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+            >Bookmarks</a
+          >
+          @if (auth.isAdmin()) {
+            <a
+              routerLink="/admin/content-sources"
+              routerLinkActive="is-active"
+              ariaCurrentWhenActive="page"
+              >Content sources</a
+            >
+            <a
+              routerLink="/admin/ingestion"
+              routerLinkActive="is-active"
+              ariaCurrentWhenActive="page"
+              >Ingestion</a
+            >
+          }
+        </nav>
+        <div class="site-header__user">
+          <span
+            >Signed in as <strong>{{ user.username }}</strong></span
+          >
+          <button class="button button--small" type="button" (click)="logout()">Sign out</button>
+        </div>
+      </div>
+    } @else {
+      <div class="site-header__guest">
+        <a class="button button--small" routerLink="/login">Sign in</a>
+        <a class="button button--small button--primary" routerLink="/register">Get started</a>
+      </div>
+    }
+  </div>
+</header>
+<main id="main" #main tabindex="-1" class="site-main" [class.site-main--bleed]="fullBleed()">
+  <router-outlet />
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <p>jLearning: tech talks and podcasts for software developers, in one place.</p>
+  </div>
+</footer>

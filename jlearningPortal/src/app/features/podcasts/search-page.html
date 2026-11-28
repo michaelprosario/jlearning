@@ -1,0 +1,69 @@
+<h1>Search podcasts</h1>
+
+<form class="filters" role="search" aria-label="Search podcasts" (submit)="onSearch($event)">
+  <div class="field filters__keyword">
+    <label for="search-keyword">Keyword</label>
+    <input
+      id="search-keyword"
+      type="search"
+      placeholder="Topic, title, tag or source"
+      [formField]="searchForm.keyword"
+    />
+  </div>
+  <div class="field">
+    <label for="search-media">Media type</label>
+    <select id="search-media" [formField]="searchForm.mediaType">
+      <option value="">Video or audio</option>
+      <option value="VIDEO">Video</option>
+      <option value="AUDIO">Audio</option>
+    </select>
+  </div>
+  <div class="filters__actions">
+    <button class="button button--primary" type="submit" [disabled]="loading()">Search</button>
+  </div>
+</form>
+
+@if (sourceId()) {
+  <p class="filter-chip">
+    Only podcasts from <strong>{{ source() || 'one source' }}</strong>
+    <button class="button button--small" type="button" (click)="clearSource()">
+      Show all sources
+    </button>
+  </p>
+}
+
+@if (error(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+}
+
+<div aria-live="polite">
+  @if (loading()) {
+    <p role="status">Searching…</p>
+  } @else if (page(); as result) {
+    @if (result.items.length === 0) {
+      <div class="empty-state">
+        <h2>No podcasts found</h2>
+        <p>{{ emptyMessage() ?? 'Try fewer or broader keywords, or remove a filter.' }}</p>
+      </div>
+    } @else {
+      <p class="visually-hidden" role="status">{{ result.totalItems }} podcasts found.</p>
+    }
+  } @else {
+    <p class="field-hint">Search by topic, title, tag or source name.</p>
+  }
+</div>
+
+@if (page(); as result) {
+  @if (result.items.length > 0) {
+    <p class="field-hint" aria-hidden="true">
+      {{ result.totalItems }} {{ result.totalItems === 1 ? 'podcast' : 'podcasts' }} found
+    </p>
+    <app-podcast-list
+      [page]="result"
+      label="Search results, most relevant first"
+      (pageChange)="load($event)"
+      (bookmarkChange)="onBookmark($event)"
+      (bookmarkFailed)="error.set($event)"
+    />
+  }
+}

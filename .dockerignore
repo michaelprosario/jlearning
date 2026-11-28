@@ -1,0 +1,14 @@
+# Keep the build context small and reproducible: everything is rebuilt inside the image.
+.git
+.github
+**/node_modules
+**/target
+**/.angular
+jlearningPortal/dist
+localDevDocker
+docs
+*.md
+!jlearningPortal/**/*.md
+*.log
+.env
+.env.*

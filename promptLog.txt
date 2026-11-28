@@ -1,0 +1,100 @@
+Think about building a platform that addresses the following epics:
+
+## persona: learner
+
+- I can log into the platform using user name and password.
+- I can register for a learner account
+- search for podcasts
+    - list shows the following
+        - podcasts
+            - title
+            - content source
+            - content date
+            - actions
+                - bookmark
+                - explore details
+
+
+- view recent podcasts
+    - view recent podcasts
+    - list shows the following
+        - podcasts
+            - title
+            - content source
+            - content date
+            - actions
+                - bookmark
+                - explore details
+
+
+- explore recommended podcasts
+- view bookmarks
+- view podcast details
+    - content name
+    - content source name
+    - content date
+    - description
+    - content url or links required to play the content
+        - youtube embed url
+    - transcript summary
+    - similar content items
+- explore content sources
+    - view my subscriptions
+    - search sources
+        - enable me to subscribe to content source
+
+### admin
+- I can manage content sources
+
+Draft user stories that help us create an MVP of the service.
+
+Document in userStories.md
+
+===
+
+update spec. make sure the spec supports youtube podcasts,rss, or atom feeds
+
+admin should have ability to manage content sources.
+
+need a process to execute ingestion of items from content sources.  we need to update this process daily.   the ingestion process should embed content items using open source embedding
+
+===
+
+Update README.md
+- As a novice java engineer, help me understand how to run the backend
+- As a novice angular dev, help me understand how to run the front-end
+
+===
+
+As a user, I should have a responsive and intuitive user experience that works well on mobile.
+- create a well crafted splash screen that explains the benefits of the jlearning platform for software devs
+- experience should be a dark mode experience
+- experience should use the following colors
+
+{"Tea Green":"d6ffb7","Lime Cream":"f5ff90","Sunflower Gold":"ffc15e","Amber Glow":"ff9f1c","Deep Twilight":"080357"}
+
+====
+
+Think about this requirement.
+
+On the content sources management screen, draft a wizard that enables me to import content sources from an opml file
+- user should be able to paste an opml file using a text box
+- system should parse the opml and list the entries
+- the system should enable me to delete entries from the batch import
+- after confirming the items I want imported, the system should write the content sources 
+
+document opmlTechPlan.md
+
+===
+
+Adjust the color schema of the app.
+Use the following colors.
+
+{"Orange":"faa916","White":"fbfffe","Dim Grey":"6d676e","Carbon Black":"1b1b1e","Deep Crimson":"96031a"}
+
+Make the app feel dark.
+
+===
+
+Think about how we might deploy the app using a single container.
+Document a tech plan in deploymentTechPlan.md

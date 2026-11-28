@@ -1,0 +1,140 @@
+<p class="breadcrumb"><a routerLink="/admin/content-sources">Content sources</a></p>
+<h1>{{ isEdit() ? 'Edit content source' : 'Add content source' }}</h1>
+
+@if (loadError(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+} @else {
+  @if (formError(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  <form class="source-form" novalidate (submit)="onSubmit($event)">
+    <fieldset class="fieldset">
+      <legend>Feed</legend>
+
+      <div class="field">
+        <label for="src-type">Source type</label>
+        <select id="src-type" [formField]="sourceForm.sourceType" aria-describedby="src-type-error">
+          <option value="AUTO">Detect automatically</option>
+          @for (type of types; track type) {
+            <option [value]="type">{{ typeLabels[type] }}</option>
+          }
+        </select>
+        <app-field-error [field]="sourceForm.sourceType" errorId="src-type-error" />
+      </div>
+
+      <div class="field">
+        <label for="src-locator">Feed URL or YouTube ID</label>
+        <input
+          id="src-locator"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          [formField]="sourceForm.feedLocator"
+          [attr.aria-invalid]="
+            sourceForm.feedLocator().touched() && sourceForm.feedLocator().invalid()
+          "
+          aria-describedby="src-locator-hint src-locator-error"
+        />
+        <p class="field-hint" id="src-locator-hint">{{ locatorHint() }}</p>
+        <app-field-error [field]="sourceForm.feedLocator" errorId="src-locator-error" />
+      </div>
+
+      <button class="button" type="button" [disabled]="validating()" (click)="validateFeed()">
+        {{ validating() ? 'Checking feed…' : 'Validate feed' }}
+      </button>
+
+      <div class="preview" aria-live="polite">
+        @if (previewError(); as message) {
+          <p class="alert alert--error">{{ message }}</p>
+        }
+        @if (preview(); as feed) {
+          @if (previewIsCurrent()) {
+            <section class="preview__panel" aria-labelledby="preview-title">
+              <h2 id="preview-title">Feed is valid: {{ feed.feedTitle ?? 'Untitled feed' }}</h2>
+              <p class="cell-sub">
+                {{ typeLabels[feed.sourceType] }}{{ feed.typeDetected ? ' (detected)' : '' }} ·
+                {{ feed.feedLocator.resolvedFeedUrl }}
+              </p>
+              @if (feed.recentEntries.length > 0) {
+                <h3>Most recent entries</h3>
+                <ol class="preview__entries">
+                  @for (entry of feed.recentEntries; track $index) {
+                    <li>
+                      <span>{{ entry.title ?? 'Untitled' }}</span>
+                      @if (entry.publishedAt) {
+                        <time class="cell-sub" [attr.datetime]="entry.publishedAt">{{
+                          entry.publishedAt | date: 'mediumDate'
+                        }}</time>
+                      }
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p>The feed has no entries yet.</p>
+              }
+              @if (feed.feedTitle || feed.feedDescription) {
+                <button class="button button--small" type="button" (click)="useFeedDetails()">
+                  Use the feed's title and description
+                </button>
+              }
+            </section>
+          } @else {
+            <p class="cell-sub">
+              The feed changed since it was validated. Validate it again to see a preview.
+            </p>
+          }
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="fieldset">
+      <legend>Details</legend>
+
+      <div class="field">
+        <label for="src-name">Name</label>
+        <input
+          id="src-name"
+          [formField]="sourceForm.name"
+          [attr.aria-invalid]="sourceForm.name().touched() && sourceForm.name().invalid()"
+          aria-describedby="src-name-error"
+        />
+        <app-field-error [field]="sourceForm.name" errorId="src-name-error" />
+      </div>
+
+      <div class="field">
+        <label for="src-description">Description <span class="optional">(optional)</span></label>
+        <textarea
+          id="src-description"
+          rows="3"
+          [formField]="sourceForm.description"
+          [attr.aria-invalid]="
+            sourceForm.description().touched() && sourceForm.description().invalid()
+          "
+          aria-describedby="src-description-error"
+        ></textarea>
+        <app-field-error [field]="sourceForm.description" errorId="src-description-error" />
+      </div>
+
+      <div class="field field--checkbox">
+        <input
+          id="src-ingestion"
+          type="checkbox"
+          [formField]="sourceForm.ingestionEnabled"
+          aria-describedby="src-ingestion-hint"
+        />
+        <label for="src-ingestion">Ingestion enabled</label>
+        <p class="field-hint" id="src-ingestion-hint">
+          When off, new episodes are not imported. Existing content stays visible.
+        </p>
+      </div>
+    </fieldset>
+
+    <div class="form-actions">
+      <button class="button button--primary" type="submit" [disabled]="sourceForm().submitting()">
+        {{ sourceForm().submitting() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add source' }}
+      </button>
+      <a class="button" routerLink="/admin/content-sources">Cancel</a>
+    </div>
+  </form>
+}
