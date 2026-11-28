@@ -1,4 +1,4 @@
-# Local MongoDB for development: docker compose -f docker/docker-compose.yml up -d
+# Local MongoDB for development: docker compose -f localDevDocker/docker-compose.yml up -d
 services:
   mongodb:
     image: mongo:7

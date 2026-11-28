@@ -1,0 +1,43 @@
+# Production defaults for the single-container image (docs/deploymentTechPlan.md §4.4).
+# The Dockerfile turns this profile on. Secrets and per-environment values come from environment variables.
+spring:
+  data:
+    mongodb:
+      # No default: startup fails when MONGODB_URI is missing, instead of quietly trying localhost.
+      uri: ${MONGODB_URI}
+  web:
+    resources:
+      # The portal is served by jlearning.portal below; turn off Spring Boot's own "/**" static handler.
+      add-mappings: false
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework   # trust X-Forwarded-Proto/Host from the platform's TLS proxy
+  shutdown: graceful                    # finish in-flight requests on SIGTERM
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,image/svg+xml
+
+jlearning:
+  portal:
+    enabled: true
+    location: ${PORTAL_LOCATION:file:/app/static/}
+  cors:
+    # The portal and the API share one origin, so nothing needs CORS unless another origin is listed.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+springdoc:
+  # Swagger is off in production unless asked for (plan §10, approved).
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true                   # /actuator/health/liveness and /actuator/health/readiness
+      group:
+        readiness:
+          include: readinessState,mongo

@@ -10,7 +10,8 @@ Podcast learning platform. Specs: [userStories.md](userStories.md), [domainEntit
 | `backend/jlearning-infrastructure` | Port implementations: MongoDB repositories (MapStruct mappers), BCrypt, JWT issuing, SSRF-guarded feed fetching and parsing (Rome), the ingestion scheduler and its ShedLock lock. |
 | `backend/jlearning-web` | Spring Boot composition root: REST controllers, security, OpenAPI, admin seeding. No business logic. |
 | `jlearningPortal` | Angular front end (signals, Signal Forms). |
-| `docker/docker-compose.yml` | Local MongoDB. |
+| `localDevDocker/docker-compose.yml` | Local MongoDB (and mongo-express on :8081) for development. |
+| `Dockerfile` | Production image: the API also serves the built portal, in one container ([deployment plan](docs/deploymentTechPlan.md)). |
 
 Dependencies point inward: `web → infrastructure → core`, and `web → core`.
 
@@ -18,7 +19,7 @@ Dependencies point inward: `web → infrastructure → core`, and `web → core`
 
 ```bash
 # 1. MongoDB
-docker compose -f docker/docker-compose.yml up -d
+docker compose -f localDevDocker/docker-compose.yml up -d
 
 # 2. API on http://localhost:8080 (Swagger UI: /swagger-ui.html)
 cd backend
@@ -31,18 +32,61 @@ npm install
 npm start
 ```
 
-The `local` profile seeds an admin account (`admin` / `change-me-admin-password`) and uses a development JWT secret. Outside that profile, set:
+The `local` profile seeds an admin account (`admin` / `change-me-admin-password`) and uses a development JWT secret, so none of the variables below are needed for local development.
+
+## Environment variables
+
+Outside the `local` profile, the system is configured through these environment variables. Keep the secrets (`MONGODB_URI`, `JWT_SECRET`, `SEED_ADMIN_PASSWORD`) in your platform's secret store, never in the image or the repo.
+
+### Required
+
+| Variable | Purpose | Example |
+| :--- | :--- | :--- |
+| `MONGODB_URI` | MongoDB connection string, **including the database name**. Atlas uses `mongodb+srv://`, and the user needs read/write on that database (the app creates its own collections and indexes at startup). In the `prod` profile there is no default, and startup fails without it. | `mongodb+srv://jlearning-app:<password>@cluster0.abcde.mongodb.net/jlearning?retryWrites=true&w=majority` |
+| `JWT_SECRET` | HMAC-SHA256 key that signs access tokens. At least 32 bytes, or startup fails. Changing it signs everyone out. | output of `openssl rand -base64 48` |
+
+### First deployment only
 
 | Variable | Purpose |
 | :--- | :--- |
-| `MONGODB_URI` | MongoDB connection string |
-| `JWT_SECRET` | HMAC key for access tokens, at least 32 bytes |
-| `SEED_ADMIN_USERNAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | First admin account (NFR-07); skipped once any admin exists |
-| `CORS_ALLOWED_ORIGINS` | Front-end origins allowed to call the API |
-| `INGESTION_CRON` | When the daily ingestion runs (Spring cron, UTC). Default `0 0 2 * * *`; `-` turns it off |
-| `OTEL_METRICS_EXPORT_ENABLED`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | Send ingestion metrics to an OpenTelemetry collector (off by default) |
+| `SEED_ADMIN_USERNAME` | Username of the first admin account. Default `admin`. |
+| `SEED_ADMIN_EMAIL` | Email of the first admin account. |
+| `SEED_ADMIN_PASSWORD` | Password of the first admin account. |
+
+The admin is created at startup only while no admin exists (NFR-07). After the first successful start, remove `SEED_ADMIN_PASSWORD` from the environment.
+
+### Optional
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `INGESTION_CRON` | `0 0 2 * * *` | When the daily ingestion runs (Spring cron, UTC). `-` turns it off, for example on a staging copy of production data. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` (empty in `prod`) | Comma-separated front-end origins allowed to call the API from another origin. The production image serves the portal from the same origin, so it needs none. |
+| `API_DOCS_ENABLED` | `false` in `prod` | `true` exposes Swagger UI (`/swagger-ui.html`) and `/v3/api-docs`. Always on outside `prod`. |
+| `PORT` | `8080` | HTTP port, in the `prod` profile. |
+| `PORTAL_LOCATION` | `file:/app/static/` | Where the built portal is, in the `prod` profile. The image puts it there. |
+| `OTEL_METRICS_EXPORT_ENABLED`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | off, `http://localhost:4318/v1/metrics` | Send ingestion metrics to an OpenTelemetry collector. |
+| `SPRING_PROFILES_ACTIVE` | `prod` in the image | `local` for development, `prod` for the container. |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` in the image | JVM flags, without rebuilding. |
 
 More ingestion settings (per-source timeout, retries, YouTube Shorts filtering) are under `jlearning.ingestion` in `application.yml`.
+
+**MongoDB Atlas network access:** add the hosting platform's outbound IPs to the cluster's IP access list, or use private networking. Ingestion also needs outbound HTTPS to the public internet, to fetch RSS and YouTube feeds.
+
+## Run the production image locally
+
+One container serves both the portal and the API on port 8080 (see [docs/deploymentTechPlan.md](docs/deploymentTechPlan.md)):
+
+```bash
+docker build -t jlearning .
+docker run --rm -p 8080:8080 \
+  -e MONGODB_URI=mongodb://host.docker.internal:27017/jlearning \
+  -e JWT_SECRET="$(openssl rand -base64 48)" \
+  -e SEED_ADMIN_EMAIL=admin@example.com -e SEED_ADMIN_PASSWORD='choose-a-password' \
+  --add-host=host.docker.internal:host-gateway \
+  jlearning
+```
+
+Then open http://localhost:8080. Health probes are at `/actuator/health/liveness` and `/actuator/health/readiness` (readiness includes MongoDB). CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests, builds and scans the image, and on `main` pushes it to GitHub Container Registry as `ghcr.io/<owner>/<repo>:<git-sha>`.
 
 **Trying ingestion against a feed on your own machine:** feed fetching blocks private and loopback addresses (SSRF protection). For local testing only, start the API with `--jlearning.feed.fetch.allow-private-networks=true`.
 

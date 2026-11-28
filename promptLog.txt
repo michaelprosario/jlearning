@@ -93,3 +93,8 @@ Use the following colors.
 {"Orange":"faa916","White":"fbfffe","Dim Grey":"6d676e","Carbon Black":"1b1b1e","Deep Crimson":"96031a"}
 
 Make the app feel dark.
+
+===
+
+Think about how we might deploy the app using a single container.
+Document a tech plan in deploymentTechPlan.md
