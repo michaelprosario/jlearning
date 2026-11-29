@@ -9,6 +9,9 @@ spring:
       auto-index-creation: false
 
 jlearning:
+  portal:
+    # Brand name shown on the splash page and in the title bar.
+    name: "${PORTAL_NAME:jLearning}"
   security:
     jwt:
       # HMAC-SHA256 key, at least 32 bytes. Required: there is no default outside the "local" profile.

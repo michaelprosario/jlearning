@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PortalConfigService } from '../../core/portal/portal-config.service';
 import { WelcomePreview } from './welcome-preview';
 
 interface Benefit {
@@ -25,6 +26,8 @@ interface Step {
   styleUrl: './welcome-page.scss',
 })
 export class WelcomePage {
+  protected readonly portalName = inject(PortalConfigService).name;
+
   protected readonly benefits: readonly Benefit[] = [
     {
       title: 'One library, every format',

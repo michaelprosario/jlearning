@@ -63,6 +63,7 @@ The admin is created at startup only while no admin exists (NFR-07). After the f
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` (empty in `prod`) | Comma-separated front-end origins allowed to call the API from another origin. The production image serves the portal from the same origin, so it needs none. |
 | `API_DOCS_ENABLED` | `false` in `prod` | `true` exposes Swagger UI (`/swagger-ui.html`) and `/v3/api-docs`. Always on outside `prod`. |
 | `PORT` | `8080` | HTTP port, in the `prod` profile. |
+| `PORTAL_NAME` | `jLearning` | Brand name shown on the splash page, in the header and footer, and in the browser title bar. |
 | `PORTAL_LOCATION` | `file:/app/static/` | Where the built portal is, in the `prod` profile. The image puts it there. |
 | `OTEL_METRICS_EXPORT_ENABLED`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | off, `http://localhost:4318/v1/metrics` | Send ingestion metrics to an OpenTelemetry collector. |
 | `SPRING_PROFILES_ACTIVE` | `prod` in the image | `local` for development, `prod` for the container. |

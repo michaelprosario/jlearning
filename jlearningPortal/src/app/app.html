@@ -1,9 +1,9 @@
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header">
   <div class="site-header__inner">
-    <a class="brand" routerLink="/" aria-label="jLearning home">
-      <span class="brand__mark" aria-hidden="true">jL</span>
-      <span class="brand__name">j<span class="brand__accent">Learning</span></span>
+    <a class="brand" routerLink="/" [attr.aria-label]="portalName() + ' home'">
+      <span class="brand__mark" aria-hidden="true">{{ brandMark() }}</span>
+      <span class="brand__name">{{ portalName() }}</span>
     </a>
     @if (auth.user(); as user) {
       <button
@@ -66,6 +66,6 @@
 </main>
 <footer class="site-footer">
   <div class="site-footer__inner">
-    <p>jLearning: tech talks and podcasts for software developers, in one place.</p>
+    <p>{{ portalName() }}: tech talks and podcasts for software developers, in one place.</p>
   </div>
 </footer>

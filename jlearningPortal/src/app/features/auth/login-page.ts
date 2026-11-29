@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
+import { PortalConfigService } from '../../core/portal/portal-config.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { FieldError } from '../../shared/field-error';
 
@@ -55,12 +56,13 @@ interface LoginModel {
         </button>
       </form>
       <p class="auth-card__footer">
-        New to jLearning? <a routerLink="/register">Create an account</a>
+        New to {{ portalName() }}? <a routerLink="/register">Create an account</a>
       </p>
     </section>
   `,
 })
 export class LoginPage {
+  protected readonly portalName = inject(PortalConfigService).name;
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 

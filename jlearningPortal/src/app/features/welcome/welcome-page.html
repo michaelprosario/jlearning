@@ -6,7 +6,7 @@
         Level up <span class="hero__highlight">between commits.</span>
       </h1>
       <p class="hero__lead">
-        jLearning brings the best engineering talks and developer podcasts into one searchable,
+        {{ portalName() }} brings the best engineering talks and developer podcasts into one searchable,
         curated library. It is refreshed every day, and you can play everything right where you find
         it.
       </p>
@@ -29,9 +29,9 @@
 
 <section class="section" aria-labelledby="benefits-title">
   <div class="wrap">
-    <h2 id="benefits-title" class="section__title">Why developers use jLearning</h2>
+    <h2 id="benefits-title" class="section__title">Why developers use {{ portalName() }}</h2>
     <p class="section__lead">
-      Keeping up is part of the job. jLearning turns scattered feeds into a habit you can keep.
+      Keeping up is part of the job. {{ portalName() }} turns scattered feeds into a habit you can keep.
     </p>
     <ul class="benefits">
       @for (benefit of benefits; track benefit.title) {
@@ -64,7 +64,7 @@
 <section class="section" aria-labelledby="cta-title">
   <div class="wrap cta">
     <h2 id="cta-title" class="cta__title">Your next breakthrough is one talk away.</h2>
-    <p>Join jLearning and start your learning queue today.</p>
+    <p>Join {{ portalName() }} and start your learning queue today.</p>
     <a class="button button--primary button--large" routerLink="/register">Get started</a>
   </div>
 </section>

@@ -98,3 +98,11 @@ Make the app feel dark.
 
 Think about how we might deploy the app using a single container.
 Document a tech plan in deploymentTechPlan.md
+
+===
+
+As an admin, I should be able to set the brand name for the jlearning portal.  Instead of calling the portal jlearning, we should be able to change the portal to another phrase using an environment variable.
+The portal name can default to jLearning.
+- I can override the jlearning portal name with environment variable "PORTAL_NAME"
+- The change should impact copy on the splash page
+- Portal name should be displayed in the title bar for the app

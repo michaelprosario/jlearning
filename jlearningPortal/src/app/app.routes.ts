@@ -5,13 +5,13 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    title: 'Sign in · jLearning',
+    title: 'Sign in',
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
   },
   {
     path: 'register',
     canActivate: [guestGuard],
-    title: 'Create account · jLearning',
+    title: 'Create account',
     loadComponent: () => import('./features/auth/register-page').then((m) => m.RegisterPage),
   },
   {
@@ -21,7 +21,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'content-sources' },
       {
         path: 'content-sources',
-        title: 'Content sources · jLearning',
+        title: 'Content sources',
         loadComponent: () =>
           import('./features/admin/content-sources/content-sources-page').then(
             (m) => m.ContentSourcesPage,
@@ -29,7 +29,7 @@ export const routes: Routes = [
       },
       {
         path: 'content-sources/import',
-        title: 'Import from OPML · jLearning',
+        title: 'Import from OPML',
         // Warns before leaving while sources are still being imported.
         canDeactivate: [(page: { canLeave(): boolean }) => page.canLeave()],
         loadComponent: () =>
@@ -39,7 +39,7 @@ export const routes: Routes = [
       },
       {
         path: 'content-sources/new',
-        title: 'Add content source · jLearning',
+        title: 'Add content source',
         loadComponent: () =>
           import('./features/admin/content-sources/content-source-form-page').then(
             (m) => m.ContentSourceFormPage,
@@ -47,19 +47,19 @@ export const routes: Routes = [
       },
       {
         path: 'ingestion',
-        title: 'Ingestion · jLearning',
+        title: 'Ingestion',
         loadComponent: () =>
           import('./features/admin/ingestion/ingestion-runs-page').then((m) => m.IngestionRunsPage),
       },
       {
         path: 'ingestion/runs/:id',
-        title: 'Ingestion run · jLearning',
+        title: 'Ingestion run',
         loadComponent: () =>
           import('./features/admin/ingestion/ingestion-run-page').then((m) => m.IngestionRunPage),
       },
       {
         path: 'content-sources/:id/edit',
-        title: 'Edit content source · jLearning',
+        title: 'Edit content source',
         loadComponent: () =>
           import('./features/admin/content-sources/content-source-form-page').then(
             (m) => m.ContentSourceFormPage,
@@ -71,7 +71,7 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [guestMatch],
-    title: 'jLearning · Tech talks and podcasts for software developers',
+    title: 'Tech talks and podcasts for software developers',
     data: { fullBleed: true },
     loadComponent: () => import('./features/welcome/welcome-page').then((m) => m.WelcomePage),
   },
@@ -79,25 +79,25 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],
-    title: 'Recent podcasts · jLearning',
+    title: 'Recent podcasts',
     loadComponent: () => import('./features/podcasts/recent-page').then((m) => m.RecentPage),
   },
   {
     path: 'search',
     canActivate: [authGuard],
-    title: 'Search podcasts · jLearning',
+    title: 'Search podcasts',
     loadComponent: () => import('./features/podcasts/search-page').then((m) => m.SearchPage),
   },
   {
     path: 'bookmarks',
     canActivate: [authGuard],
-    title: 'My bookmarks · jLearning',
+    title: 'My bookmarks',
     loadComponent: () => import('./features/podcasts/bookmarks-page').then((m) => m.BookmarksPage),
   },
   {
     path: 'podcasts/:id',
     canActivate: [authGuard],
-    title: 'Podcast · jLearning',
+    title: 'Podcast',
     loadComponent: () =>
       import('./features/podcasts/podcast-details-page').then((m) => m.PodcastDetailsPage),
   },

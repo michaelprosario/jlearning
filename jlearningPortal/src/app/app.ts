@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRouteSnapshot,
@@ -10,6 +10,7 @@ import {
 } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
+import { PortalConfigService } from './core/portal/portal-config.service';
 
 @Component({
   selector: 'app-root',
@@ -20,6 +21,15 @@ import { AuthService } from './core/auth/auth.service';
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly portalName = inject(PortalConfigService).name;
+  /** Up to two initials of the brand name for the logo badge. */
+  protected readonly brandMark = computed(() =>
+    this.portalName()
+      .split(/\s+/)
+      .map((w) => w[0])
+      .join('')
+      .slice(0, 2),
+  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   /** The mobile navigation disclosure. Ignored by CSS on wide screens. */
