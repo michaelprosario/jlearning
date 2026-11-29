@@ -89,8 +89,8 @@ export class LoginPage {
         this.serverMessage.set(result.messages[0] ?? 'Invalid username or password.');
         return undefined;
       }
-      const fallback = result.data?.user.roles.includes('ADMIN') ? '/admin/content-sources' : '/';
-      await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()) ?? fallback);
+      // '/' is the recent podcasts page once signed in, for admins too.
+      await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()) ?? '/');
       return undefined;
     });
   }

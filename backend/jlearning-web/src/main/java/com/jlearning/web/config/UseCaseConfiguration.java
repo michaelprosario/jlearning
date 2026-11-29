@@ -36,10 +36,12 @@ import com.jlearning.core.identity.usecase.SeedAdminHandler;
 import com.jlearning.core.learning.port.BookmarkRepository;
 import com.jlearning.core.learning.port.PodcastCatalog;
 import com.jlearning.core.learning.usecase.AddBookmarkHandler;
+import com.jlearning.core.learning.usecase.GetContentSourceHandler;
 import com.jlearning.core.learning.usecase.GetMyBookmarksHandler;
 import com.jlearning.core.learning.usecase.GetPodcastDetailsHandler;
 import com.jlearning.core.learning.usecase.GetRecentPodcastsHandler;
 import com.jlearning.core.learning.usecase.RemoveBookmarkHandler;
+import com.jlearning.core.learning.usecase.SearchContentSourcesHandler;
 import com.jlearning.core.learning.usecase.SearchPodcastsHandler;
 import com.jlearning.core.shared.port.BackgroundTasks;
 import com.jlearning.core.shared.port.Clock;
@@ -199,5 +201,15 @@ public class UseCaseConfiguration {
     @Bean
     GetMyBookmarksHandler getMyBookmarksHandler(BookmarkRepository bookmarks, PodcastCatalog catalog) {
         return new GetMyBookmarksHandler(bookmarks, catalog);
+    }
+
+    @Bean
+    SearchContentSourcesHandler searchContentSourcesHandler(ContentSourceRepository sources) {
+        return new SearchContentSourcesHandler(sources);
+    }
+
+    @Bean
+    GetContentSourceHandler getContentSourceHandler(ContentSourceRepository sources) {
+        return new GetContentSourceHandler(sources);
     }
 }

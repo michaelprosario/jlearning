@@ -79,7 +79,7 @@ describe('LoginPage', () => {
     );
   });
 
-  it('sends admins to content sources after signing in', async () => {
+  it('sends admins to recent podcasts after signing in', async () => {
     const fixture = TestBed.createComponent(LoginPage);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -103,6 +103,6 @@ describe('LoginPage', () => {
     });
     await settle(fixture);
 
-    expect(router.url).toBe('/admin/content-sources');
+    expect(router.url).toBe('/');
   });
 });

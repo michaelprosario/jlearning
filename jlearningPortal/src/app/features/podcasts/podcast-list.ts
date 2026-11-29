@@ -30,7 +30,7 @@ export interface BookmarkChange {
                 mediaLabels[item.mediaType]
               }}</span>
               @if (item.sourceName) {
-                <span>{{ item.sourceName }}</span>
+                <a [routerLink]="['/sources', item.sourceId]">{{ item.sourceName }}</a>
               }
               <time [attr.datetime]="item.contentDate">{{
                 item.contentDate | date: 'mediumDate'

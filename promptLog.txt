@@ -106,3 +106,20 @@ The portal name can default to jLearning.
 - I can override the jlearning portal name with environment variable "PORTAL_NAME"
 - The change should impact copy on the splash page
 - Portal name should be displayed in the title bar for the app
+
+===
+
+portal update.
+on login, I should navigate to recent items.
+
+===
+- As a learner, I can explore a list of content sources available in the system
+- As a learner, I can explore a content source and explore related items  
+    - content source 
+        - name
+        - description
+    
+    - list content source items linked to content source 
+        - fields can be similar to recent items 
+
+

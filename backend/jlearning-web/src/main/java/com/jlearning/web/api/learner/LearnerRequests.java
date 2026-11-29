@@ -26,4 +26,12 @@ final class LearnerRequests {
     @Schema(name = "PodcastIdRequest")
     record PodcastId(UUID podcastId) {
     }
+
+    @Schema(name = "SearchContentSourcesQuery")
+    record SearchSources(String keyword, Integer page, Integer pageSize) {
+    }
+
+    @Schema(name = "SourceIdRequest")
+    record SourceId(UUID sourceId) {
+    }
 }

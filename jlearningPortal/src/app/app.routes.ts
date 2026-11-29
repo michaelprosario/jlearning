@@ -95,6 +95,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/podcasts/bookmarks-page').then((m) => m.BookmarksPage),
   },
   {
+    path: 'sources',
+    canActivate: [authGuard],
+    title: 'Content sources',
+    loadComponent: () => import('./features/sources/sources-page').then((m) => m.SourcesPage),
+  },
+  {
+    path: 'sources/:id',
+    canActivate: [authGuard],
+    title: 'Content source',
+    loadComponent: () => import('./features/sources/source-page').then((m) => m.SourcePage),
+  },
+  {
     path: 'podcasts/:id',
     canActivate: [authGuard],
     title: 'Podcast',

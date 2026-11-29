@@ -348,7 +348,27 @@ a:hover {
     flex-wrap: wrap;
   }
 
-  .podcast-row__actions {
+  /* Learner content sources: list rows and the source page header. */
+.source-row__description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.source-header {
+  margin-bottom: var(--space-6);
+}
+
+.source-header__description {
+  max-width: 70ch;
+  margin: var(--space-3) 0 0;
+  white-space: pre-line;
+}
+
+.podcast-row__actions {
     width: 100%;
   }
 

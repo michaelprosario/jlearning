@@ -303,7 +303,7 @@ describe('Learner podcast pages', () => {
       const source = [...el.querySelectorAll('a')].find((a) =>
         a.textContent?.includes('SE Radio'),
       )!;
-      expect(source.getAttribute('href')).toBe('/search?sourceId=s1&source=SE%20Radio');
+      expect(source.getAttribute('href')).toBe('/sources/s1');
       expect(el.textContent).toContain('November 20, 2026');
       expect(el.querySelector('.podcast-details__description strong')?.textContent).toBe(
         'boundaries',

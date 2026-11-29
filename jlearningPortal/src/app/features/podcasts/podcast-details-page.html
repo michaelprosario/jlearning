@@ -19,8 +19,7 @@
           mediaLabels[p.mediaType]
         }}</span>
         <a
-          [routerLink]="['/search']"
-          [queryParams]="{ sourceId: p.sourceId, source: p.sourceName }"
+          [routerLink]="['/sources', p.sourceId]"
           [attr.aria-label]="'More podcasts from ' + (p.sourceName ?? 'this source')"
           >{{ p.sourceName ?? 'Unknown source' }}</a
         >
