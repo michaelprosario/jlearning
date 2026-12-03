@@ -8,6 +8,7 @@ import com.jlearning.core.ingestion.domain.IngestionRun;
 import com.jlearning.core.ingestion.domain.IngestionTrigger;
 import com.jlearning.core.ingestion.domain.RunContext;
 import com.jlearning.core.ingestion.domain.SourceRunResult;
+import com.jlearning.core.ingestion.port.CancellationSignal;
 import com.jlearning.core.ingestion.port.IngestionLock;
 import com.jlearning.core.ingestion.port.IngestionLogRepository;
 import com.jlearning.core.ingestion.port.IngestionObserver;
@@ -33,7 +34,8 @@ import java.util.UUID;
  *       saves progress after each source, completes the run and releases the lock.</li>
  * </ol>
  * Every trigger and scope goes through {@link #execute}, so it is also where each source's ingestion
- * log entries are stored (ADM-05). Storing them is best effort and never changes the run.
+ * log entries are stored (ADM-05). Storing them is best effort and never changes the run. The
+ * observer hears about each source as it starts and finishes, for live progress (console app).
  */
 public class IngestionRunner {
 
@@ -124,22 +126,45 @@ public class IngestionRunner {
 
     /** Ingests every source in the run's scope, completes the run and releases the lock. */
     public IngestionRun execute(StartedRun started) {
+        return execute(started, CancellationSignal.NONE);
+    }
+
+    /**
+     * As {@link #execute(StartedRun)}, but checks {@code cancellation} before each source. When it is
+     * set, the run is aborted with the sources done so far; the lock is released as usual.
+     */
+    public IngestionRun execute(StartedRun started, CancellationSignal cancellation) {
         IngestionRun run = started.run;
+        CancellationSignal cancel = cancellation == null ? CancellationSignal.NONE : cancellation;
         RunContext context = RunContext.of(run);
         try {
-            for (UUID sourceId : targets(run)) {
+            List<UUID> targets = targets(run);
+            int total = targets.size();
+            notify(() -> observer.runStarted(run, total));
+            int position = 0;
+            for (UUID sourceId : targets) {
+                if (cancel.isCancellationRequested()) {
+                    run.abort(cancelledReason(position, total), clock.now());
+                    break;
+                }
+                int current = ++position;
                 // Reloaded one at a time: an admin may pause or deactivate a source mid-run.
                 Optional<ContentSource> source = sources.findById(sourceId).filter(ContentSource::isIngestible);
                 if (source.isEmpty()) {
+                    notify(() -> observer.sourceSkipped(run, sourceId, current, total));
                     continue;
                 }
+                notify(() -> observer.sourceStarted(run, source.get(), current, total));
                 SourceIngestion ingested = ingestOne(source.get(), context);
                 // Before the run is saved, so a source shown as finished already has its log rows.
                 appendLog(run, source.get().getId(), ingested.logEntries());
                 run.addSourceResult(ingested.result());
                 runs.save(run);
+                notify(() -> observer.sourceFinished(run, ingested.result(), current, total));
             }
-            run.complete(clock.now());
+            if (run.isRunning()) {
+                run.complete(clock.now());
+            }
         } catch (RuntimeException e) {
             run.abort("Ingestion stopped unexpectedly: " + SourceIngester.describe(e), clock.now());
         } finally {
@@ -149,12 +174,13 @@ public class IngestionRunner {
                 started.lease.close();
             }
         }
-        try {
-            observer.runFinished(run);
-        } catch (RuntimeException ignored) {
-            // Logging and metrics must never change the outcome of a run.
-        }
+        notify(() -> observer.runFinished(run));
         return run;
+    }
+
+    /** The failure reason of a run cancelled before source {@code done + 1} of {@code total}. */
+    public static String cancelledReason(int done, int total) {
+        return "Cancelled by operator after " + done + " of " + total + " sources.";
     }
 
     /** Releases the lock and marks the run failed, for a run that was started but can't be executed. */
@@ -199,6 +225,15 @@ public class IngestionRunner {
             } catch (RuntimeException ignored) {
                 // As above.
             }
+        }
+    }
+
+    /** Logging, metrics and progress must never change the outcome of a run. */
+    private static void notify(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException ignored) {
+            // As above.
         }
     }
 

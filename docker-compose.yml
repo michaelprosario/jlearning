@@ -2,6 +2,7 @@
 #
 #   docker compose up --build
 #   open http://localhost:8080   (portal)   |   http://localhost:8080/actuator/health
+#   docker compose run --rm ingest              (ingestion console, one pass)
 #
 # Test-only credentials below. Do not reuse them anywhere real.
 services:
@@ -37,6 +38,20 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 6
+
+  # Ingestion console, run on demand (docs/ingestionConsoleApp.md):
+  #   docker compose run --rm ingest              (or: ingest status, ingest --source=<id>)
+  ingest:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    entrypoint: ["java", "-jar", "/app/ingest.jar"]
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/jlearning
 
 volumes:
   jlearning-mongo-data:

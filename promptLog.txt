@@ -138,3 +138,11 @@ ingestion process / log success add of content item for failed item; log details
 - ingestion log should function for individual content source ingestion or bulk ingestion
 
 document tech spec in contentIngestionLogging.md 
+
+===
+
+As an admin, I should be able be able to run daily ingestion processes a simple console app
+- using our existing core and infra library, re-use existing code
+- make ingestion process runnable via terminal
+- in the ideal, we can schedule a daily script to run the ingestion process(short term)
+- console output should give admin situation awareness of current work

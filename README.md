@@ -9,11 +9,13 @@ Podcast learning platform. Specs: [userStories.md](userStories.md), [domainEntit
 | `backend/jlearning-core` | Domain model, use cases (command/query handlers returning `Result`), and ports. Plain Java, no framework dependencies. |
 | `backend/jlearning-infrastructure` | Port implementations: MongoDB repositories (MapStruct mappers), BCrypt, JWT issuing, SSRF-guarded feed fetching and parsing (Rome), the ingestion scheduler and its ShedLock lock. |
 | `backend/jlearning-web` | Spring Boot composition root: REST controllers, security, OpenAPI, admin seeding. No business logic. |
+| `backend/jlearning-console` | Command-line composition root: `jlearning-ingest.jar` runs one ingestion pass and exits ([plan](docs/ingestionConsoleApp.md)). |
+| `scripts/` | `ingest-daily.sh` and systemd units for scheduling the ingestion console. |
 | `jlearningPortal` | Angular front end (signals, Signal Forms). |
 | `localDevDocker/docker-compose.yml` | Local MongoDB (and mongo-express on :8081) for development. |
 | `Dockerfile` | Production image: the API also serves the built portal, in one container ([deployment plan](docs/deploymentTechPlan.md)). |
 
-Dependencies point inward: `web → infrastructure → core`, and `web → core`.
+Dependencies point inward: `web → infrastructure → core`, and `web → core`. The console has the same dependencies as web: `console → infrastructure → core`.
 
 ## Run locally
 
@@ -69,7 +71,7 @@ The admin is created at startup only while no admin exists (NFR-07). After the f
 | `SPRING_PROFILES_ACTIVE` | `prod` in the image | `local` for development, `prod` for the container. |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` in the image | JVM flags, without rebuilding. |
 
-More ingestion settings (per-source timeout, retries, YouTube Shorts filtering) are under `jlearning.ingestion` in `application.yml`.
+More ingestion settings (per-source timeout, retries, YouTube Shorts filtering) are under `jlearning.ingestion` in `backend/jlearning-infrastructure/src/main/resources/jlearning-infrastructure.yml`. The web app and the ingestion console both import that file.
 
 **MongoDB Atlas network access:** add the hosting platform's outbound IPs to the cluster's IP access list, or use private networking. Ingestion also needs outbound HTTPS to the public internet, to fetch RSS and YouTube feeds.
 
@@ -94,7 +96,7 @@ Then open http://localhost:8080. Health probes are at `/actuator/health/liveness
 ## Tests
 
 ```bash
-cd backend && mvn test           # core use cases, domain rules, feed parsing, SSRF policy
+cd backend && mvn test           # core use cases, domain rules, feed parsing, SSRF policy, console output
 cd jlearningPortal && npx ng test --watch=false
 ```
 
@@ -136,6 +138,45 @@ Every day at 02:00 UTC, and whenever an admin presses **Run now** or adds a sour
 5. The run's per-source counts and errors appear on the portal's **Ingestion** page.
 
 Embeddings (ING-05) come in slice 4. Until then, imported items are flagged `needsEmbedding`.
+
+### Running ingestion from the command line
+
+`jlearning-ingest.jar` runs the same ingestion as the API, from a terminal or a scheduler, then exits. It needs only `MONGODB_URI`, not `JWT_SECRET`. Its runs show up on the portal's **Ingestion** page like any other run. Design: [docs/ingestionConsoleApp.md](docs/ingestionConsoleApp.md).
+
+```bash
+cd backend && mvn install -DskipTests
+java -jar jlearning-console/target/jlearning-ingest.jar                      # every active, ingestion-enabled source
+java -jar jlearning-console/target/jlearning-ingest.jar --source=<sourceId>  # one source
+java -jar jlearning-console/target/jlearning-ingest.jar status               # recent runs, and whether one is running
+java -jar jlearning-console/target/jlearning-ingest.jar --help
+```
+
+It prints one line as each source starts and another when it finishes, with its position (`[3/12]`), counts and time, and any item failures. A source that takes more than 30 s gets a "still working on …" line every 30 s, and a summary prints at the end. `--quiet` prints only the summary, and `--verbose` also lists added and updated items and echoes framework logs. Framework logs otherwise go to `logs/ingestion-console.log` (`INGEST_LOG_FILE`).
+
+| Exit code | Meaning |
+| :--- | :--- |
+| `0` | Run succeeded (or `status` / `--help`) |
+| `1` | Run failed, or the console could not start (e.g. MongoDB unreachable) |
+| `2` | Usage error |
+| `3` | Partially failed: some sources or items failed |
+| `4` | Another run holds the ingestion lock |
+| `5` | `--source` not found, inactive or paused |
+| `130` | Cancelled with Ctrl-C or SIGTERM |
+
+**Ctrl-C** finishes the current source, saves the run as failed ("Cancelled by operator after N of M sources.") and releases the lock, so the next run can start at once. A `kill -9` leaves the lock held until `lock-at-most-for` (2 h) runs out.
+
+**Daily schedule.** `scripts/ingest-daily.sh` wraps the jar for cron or systemd. It passes `--trigger=scheduled`, keeps a dated output file per day and prevents overlapping runs on the host:
+
+```bash
+# cron (UTC host)
+15 2 * * * MONGODB_URI=... INGEST_JAR=/opt/jlearning/jlearning-ingest.jar /opt/jlearning/scripts/ingest-daily.sh --quiet
+# or systemd: scripts/systemd/jlearning-ingest.{service,timer}
+# or the production image / compose:
+docker run --rm -e MONGODB_URI=... --entrypoint java jlearning -jar /app/ingest.jar --trigger=scheduled
+docker compose run --rm ingest
+```
+
+When an external schedule is in use, set `INGESTION_CRON=-` on the API so ingestion doesn't also run in-process at 02:00. Running both is safe, because the lock makes one of them exit with code 4, but the run history is clearer with one. This also lets the API scale to zero, since nothing then depends on an instance being up at 02:00.
 
 ## Core learning loop (release slice 3)
 

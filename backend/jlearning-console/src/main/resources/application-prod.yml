@@ -1,0 +1,11 @@
+# In the production image (SPRING_PROFILES_ACTIVE=prod), as for the web app.
+spring:
+  data:
+    mongodb:
+      # No default: fail at once when MONGODB_URI is missing, instead of quietly trying localhost.
+      uri: ${MONGODB_URI}
+
+logging:
+  file:
+    # /app is read-only for the app user; the image has no other writable directory.
+    name: ${INGEST_LOG_FILE:/tmp/ingestion-console.log}

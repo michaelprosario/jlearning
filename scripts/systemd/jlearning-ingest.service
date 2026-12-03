@@ -1,0 +1,21 @@
+# Daily ingestion with the jLearning ingestion console. Install with jlearning-ingest.timer:
+#   sudo cp scripts/systemd/jlearning-ingest.* /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now jlearning-ingest.timer
+# Run once now:   sudo systemctl start jlearning-ingest.service
+# Output:         journalctl -u jlearning-ingest
+[Unit]
+Description=jLearning daily content ingestion
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=jlearning
+# MONGODB_URI=... (mode 600, owned by root). Keeps the secret off the command line.
+EnvironmentFile=/etc/jlearning/ingest.env
+Environment=INGEST_JAR=/opt/jlearning/jlearning-ingest.jar INGEST_LOG_DIR=/var/log/jlearning
+ExecStart=/opt/jlearning/scripts/ingest-daily.sh
+# 3 = some sources failed, 4 = another run already held the lock: worth a look, not a failed unit.
+SuccessExitStatus=3 4
+# SIGTERM lets the console finish the current source and release the lock; allow for that.
+TimeoutStopSec=120

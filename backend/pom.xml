@@ -22,6 +22,7 @@
         <module>jlearning-core</module>
         <module>jlearning-infrastructure</module>
         <module>jlearning-web</module>
+        <module>jlearning-console</module>
     </modules>
 
     <properties>
