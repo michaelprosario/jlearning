@@ -57,4 +57,71 @@ export interface SourceRunResult {
 
 export interface IngestionRun extends IngestionRunSummary {
   readonly sourceResults: readonly SourceRunResult[];
+  /** False for a finished run with no item log (expired, or from before item logging). */
+  readonly itemLogAvailable: boolean;
+}
+
+// ADM-05 ingestion log
+
+export type IngestionLogOutcome = 'ADDED' | 'UPDATED' | 'ITEM_FAILED' | 'SOURCE_FAILED';
+export type FailureStage = 'FETCH' | 'PARSE' | 'SAVE' | 'SAVE_CONFLICT' | 'UNEXPECTED';
+export type RunScope = 'SINGLE_SOURCE' | 'ALL_SOURCES';
+
+export const FAILURE_OUTCOMES: readonly IngestionLogOutcome[] = ['ITEM_FAILED', 'SOURCE_FAILED'];
+
+export const LOG_OUTCOME_LABELS: Record<IngestionLogOutcome, string> = {
+  ADDED: 'Added',
+  UPDATED: 'Updated',
+  ITEM_FAILED: 'Item failed',
+  SOURCE_FAILED: 'Source failed',
+};
+
+export const FAILURE_STAGE_LABELS: Record<FailureStage, string> = {
+  FETCH: 'Feed could not be read',
+  PARSE: 'Entry could not be read',
+  SAVE: 'Could not be saved',
+  SAVE_CONFLICT: 'Changed by another process',
+  UNEXPECTED: 'Unexpected error',
+};
+
+export const RUN_SCOPE_LABELS: Record<RunScope, string> = {
+  SINGLE_SOURCE: 'Single source',
+  ALL_SOURCES: 'All sources',
+};
+
+export interface IngestionLogEntry {
+  readonly id: string;
+  readonly runId: string;
+  readonly trigger: IngestionTrigger;
+  readonly runScope: RunScope;
+  readonly sourceId: string;
+  readonly sourceName: string;
+  readonly contentItemId: string | null;
+  readonly externalId: string | null;
+  readonly itemTitle: string | null;
+  readonly outcome: IngestionLogOutcome;
+  readonly failureStage: FailureStage | null;
+  readonly reason: string | null;
+  readonly occurredAt: string;
+}
+
+/** Every field is optional; `from` is inclusive and `to` exclusive (ISO instants). */
+export interface IngestionLogQuery {
+  readonly runId?: string;
+  readonly sourceId?: string;
+  readonly outcomes?: readonly IngestionLogOutcome[];
+  readonly trigger?: IngestionTrigger;
+  readonly runScope?: RunScope;
+  readonly from?: string;
+  readonly to?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+/** How a run is described in the log's Run column. */
+export function runLabel(trigger: IngestionTrigger, scope: RunScope): string {
+  if (trigger === 'MANUAL') {
+    return scope === 'ALL_SOURCES' ? 'Manual (all)' : 'Manual (one source)';
+  }
+  return TRIGGER_LABELS[trigger];
 }

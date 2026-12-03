@@ -94,6 +94,70 @@
       </table>
     </div>
   }
+
+  <section class="run-items" aria-labelledby="items-heading">
+    <div class="page-header">
+      <h2 id="items-heading">Items</h2>
+      @if (r.itemLogAvailable) {
+        <div class="field field--checkbox">
+          <input
+            id="items-failures-only"
+            type="checkbox"
+            [checked]="failuresOnly()"
+            (change)="toggleFailuresOnly($event)"
+          />
+          <label for="items-failures-only">Failures only</label>
+        </div>
+      }
+    </div>
+    @if (!r.itemLogAvailable) {
+      <p class="field-hint">
+        No item log is available for this run. It may have expired, or the run may predate item
+        logging.
+      </p>
+    } @else if (logError(); as message) {
+      <p class="alert alert--error" role="alert">{{ message }}</p>
+    } @else if (log(); as entries) {
+      @if (entries.items.length === 0) {
+        <p class="field-hint">
+          @if (failuresOnly()) {
+            No items failed in this run.
+          } @else if (r.status === 'RUNNING') {
+            Items appear here as each source finishes.
+          } @else {
+            No items were added, updated or failed in this run.
+          }
+        </p>
+      } @else {
+        <app-ingestion-log-table
+          [entries]="entries.items"
+          [showRun]="false"
+          label="Items in this run"
+        />
+        @if (logPageCount() > 1) {
+          <nav class="pager" aria-label="Item log pagination">
+            <button
+              class="button"
+              type="button"
+              [disabled]="entries.page === 0"
+              (click)="loadLog(entries.page - 1)"
+            >
+              Previous
+            </button>
+            <span>Page {{ entries.page + 1 }} of {{ logPageCount() }}</span>
+            <button
+              class="button"
+              type="button"
+              [disabled]="entries.page + 1 >= logPageCount()"
+              (click)="loadLog(entries.page + 1)"
+            >
+              Next
+            </button>
+          </nav>
+        }
+      }
+    }
+  </section>
 } @else {
   <p role="status">Loading run…</p>
 }

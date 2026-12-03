@@ -2,10 +2,14 @@ package com.jlearning.core.ingestion.usecase;
 
 import com.jlearning.core.catalog.domain.ContentSource;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.ingestion.domain.FailureStage;
+import com.jlearning.core.ingestion.domain.IngestionLogEntry;
 import com.jlearning.core.ingestion.domain.IngestionRun;
 import com.jlearning.core.ingestion.domain.IngestionTrigger;
+import com.jlearning.core.ingestion.domain.RunContext;
 import com.jlearning.core.ingestion.domain.SourceRunResult;
 import com.jlearning.core.ingestion.port.IngestionLock;
+import com.jlearning.core.ingestion.port.IngestionLogRepository;
 import com.jlearning.core.ingestion.port.IngestionObserver;
 import com.jlearning.core.ingestion.port.IngestionRunRepository;
 import com.jlearning.core.shared.ErrorType;
@@ -28,6 +32,8 @@ import java.util.UUID;
  *   <li>{@link #execute} ingests each source on its own, so one failure doesn't stop the others,
  *       saves progress after each source, completes the run and releases the lock.</li>
  * </ol>
+ * Every trigger and scope goes through {@link #execute}, so it is also where each source's ingestion
+ * log entries are stored (ADM-05). Storing them is best effort and never changes the run.
  */
 public class IngestionRunner {
 
@@ -38,11 +44,20 @@ public class IngestionRunner {
     private final IngestionLock lock;
     private final SourceIngester ingester;
     private final IngestionObserver observer;
+    private final IngestionLogRepository ingestionLog;
     private final IdGenerator ids;
     private final Clock clock;
 
+    /** A runner that keeps no ingestion log. */
     public IngestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
                            SourceIngester ingester, IngestionObserver observer, IdGenerator ids, Clock clock) {
+        this(sources, runs, lock, ingester, observer, IngestionLogRepository.NONE, ids, clock);
+    }
+
+    public IngestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
+                           SourceIngester ingester, IngestionObserver observer, IngestionLogRepository ingestionLog,
+                           IdGenerator ids, Clock clock) {
+        this.ingestionLog = ingestionLog == null ? IngestionLogRepository.NONE : ingestionLog;
         this.sources = sources;
         this.runs = runs;
         this.lock = lock;
@@ -110,6 +125,7 @@ public class IngestionRunner {
     /** Ingests every source in the run's scope, completes the run and releases the lock. */
     public IngestionRun execute(StartedRun started) {
         IngestionRun run = started.run;
+        RunContext context = RunContext.of(run);
         try {
             for (UUID sourceId : targets(run)) {
                 // Reloaded one at a time: an admin may pause or deactivate a source mid-run.
@@ -117,7 +133,10 @@ public class IngestionRunner {
                 if (source.isEmpty()) {
                     continue;
                 }
-                run.addSourceResult(ingestOne(source.get()));
+                SourceIngestion ingested = ingestOne(source.get(), context);
+                // Before the run is saved, so a source shown as finished already has its log rows.
+                appendLog(run, source.get().getId(), ingested.logEntries());
+                run.addSourceResult(ingested.result());
                 runs.save(run);
             }
             run.complete(clock.now());
@@ -148,14 +167,38 @@ public class IngestionRunner {
         }
     }
 
-    private SourceRunResult ingestOne(ContentSource source) {
+    private SourceIngestion ingestOne(ContentSource source, RunContext context) {
         Instant began = clock.now();
         try {
-            return ingester.ingest(source);
+            return ingester.ingest(source, context);
         } catch (RuntimeException e) {
-            return SourceRunResult.failed(source.getId(), source.getName(),
-                    "Unexpected error: " + SourceIngester.describe(e),
-                    Duration.between(began, clock.now()).toMillis());
+            String reason = "Unexpected error: " + SourceIngester.describe(e);
+            return new SourceIngestion(
+                    SourceRunResult.failed(source.getId(), source.getName(), reason,
+                            Duration.between(began, clock.now()).toMillis()),
+                    List.of(IngestionLogEntry.sourceFailed(ids.newId(), context, source, FailureStage.UNEXPECTED,
+                            reason, clock.now())));
+        }
+    }
+
+    /** Stores a source's log entries. A failure is reported to the observer and otherwise ignored. */
+    private void appendLog(IngestionRun run, UUID sourceId, List<IngestionLogEntry> entries) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        try {
+            observer.entriesProduced(entries);
+        } catch (RuntimeException ignored) {
+            // Logging must never change the outcome of a run.
+        }
+        try {
+            ingestionLog.appendAll(entries);
+        } catch (RuntimeException e) {
+            try {
+                observer.logWriteFailed(run, sourceId, entries.size(), e);
+            } catch (RuntimeException ignored) {
+                // As above.
+            }
         }
     }
 

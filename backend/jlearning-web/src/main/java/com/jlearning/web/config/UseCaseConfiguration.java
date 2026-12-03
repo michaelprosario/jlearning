@@ -17,6 +17,7 @@ import com.jlearning.core.catalog.usecase.UpdateContentSourceHandler;
 import com.jlearning.core.catalog.usecase.ValidateContentSourceFeedHandler;
 import com.jlearning.core.ingestion.port.ContentFeedProvider;
 import com.jlearning.core.ingestion.port.IngestionLock;
+import com.jlearning.core.ingestion.port.IngestionLogRepository;
 import com.jlearning.core.ingestion.port.IngestionObserver;
 import com.jlearning.core.ingestion.port.IngestionRunRepository;
 import com.jlearning.core.ingestion.usecase.BackgroundIngestion;
@@ -24,6 +25,7 @@ import com.jlearning.core.ingestion.usecase.GetIngestionRunDetailsHandler;
 import com.jlearning.core.ingestion.usecase.GetIngestionRunsHandler;
 import com.jlearning.core.ingestion.usecase.IngestContentSourcesHandler;
 import com.jlearning.core.ingestion.usecase.IngestionRunner;
+import com.jlearning.core.ingestion.usecase.SearchIngestionLogHandler;
 import com.jlearning.core.ingestion.usecase.SourceIngester;
 import com.jlearning.core.ingestion.usecase.TriggerIngestionHandler;
 import com.jlearning.core.identity.port.PasswordHasher;
@@ -141,8 +143,9 @@ public class UseCaseConfiguration {
 
     @Bean
     IngestionRunner ingestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
-                                    SourceIngester ingester, IngestionObserver observer, IdGenerator ids, Clock clock) {
-        return new IngestionRunner(sources, runs, lock, ingester, observer, ids, clock);
+                                    SourceIngester ingester, IngestionObserver observer,
+                                    IngestionLogRepository ingestionLog, IdGenerator ids, Clock clock) {
+        return new IngestionRunner(sources, runs, lock, ingester, observer, ingestionLog, ids, clock);
     }
 
     @Bean
@@ -166,8 +169,14 @@ public class UseCaseConfiguration {
     }
 
     @Bean
-    GetIngestionRunDetailsHandler getIngestionRunDetailsHandler(IngestionRunRepository runs) {
-        return new GetIngestionRunDetailsHandler(runs);
+    GetIngestionRunDetailsHandler getIngestionRunDetailsHandler(IngestionRunRepository runs,
+                                                                IngestionLogRepository ingestionLog) {
+        return new GetIngestionRunDetailsHandler(runs, ingestionLog);
+    }
+
+    @Bean
+    SearchIngestionLogHandler searchIngestionLogHandler(IngestionLogRepository ingestionLog) {
+        return new SearchIngestionLogHandler(ingestionLog);
     }
 
     // Learning (LRN-03, LRN-04, LRN-06, LRN-07, LRN-08)

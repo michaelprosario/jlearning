@@ -30,7 +30,8 @@ Value objects such as `Playback`, `Embedding` and `SourceRunResult` are not enti
 | **ContentItem** | Playback info, tags, overrides, embedding | Bookmark | LRN-03/04/08/09, ADM-02, ING-02 to ING-05 |
 | **Bookmark** | User–item link | — | LRN-06, LRN-07 |
 | **Subscription** | User–source link | — | LRN-11, LRN-12 |
-| **IngestionRun** | Per-source results | — | ING-01, ADM-03 |
+| **IngestionRun** | Per-source results | IngestionLogEntry | ING-01, ADM-03 |
+| *IngestionLogEntry* | Nothing (write-once record, not an aggregate) | — | ADM-05 |
 
 Aggregates refer to each other **only by ID**, never by object reference. Bookmark and Subscription are their own small aggregates, not lists inside User. That keeps User documents small, and lets "toggle bookmark" be a single idempotent upsert.
 
@@ -374,6 +375,12 @@ classDiagram
     class IngestionRunRepository {
         <<interface>>
     }
+    class IngestionLogRepository {
+        <<interface>>
+        +appendAll(List~IngestionLogEntry~)
+        +search(IngestionLogFilter, PageRequest) Page~IngestionLogEntry~
+        +existsForRun(UUID) bool
+    }
 
     class ContentFeedProvider {
         <<interface>>
@@ -432,6 +439,7 @@ erDiagram
     content_sources ||--o{ content_items : "sourceId"
     content_sources ||--o{ subscriptions : "sourceId"
     content_sources ||--o{ ingestion_runs : "sourceResults.sourceId"
+    ingestion_runs ||--o{ ingestion_log_entries : "runId"
     content_items ||--o{ bookmarks : "contentItemId"
 
     users {
@@ -536,6 +544,22 @@ erDiagram
         string embeddingModel
     }
 
+    ingestion_log_entries {
+        uuid Id PK "stored in _id"
+        uuid runId FK "ingestion_runs.Id"
+        string trigger "copied from the run"
+        string runScope "SINGLE_SOURCE, ALL_SOURCES"
+        uuid sourceId FK "content_sources.Id"
+        string sourceName "as it was at the time"
+        uuid contentItemId FK "null for source failures and unsaved items"
+        string externalId "null when the feed gave none"
+        string itemTitle
+        string outcome "ADDED, UPDATED, ITEM_FAILED, SOURCE_FAILED"
+        string failureStage "FETCH, PARSE, SAVE, SAVE_CONFLICT, UNEXPECTED; failures only"
+        string reason "failures only, one line, at most 500 characters"
+        date occurredAt "TTL field"
+    }
+
     shedlock {
         string _id PK "ShedLock library table, not a domain entity"
         date lockUntil
@@ -569,6 +593,10 @@ erDiagram
 | `subscriptions` | `{ userId: 1, createdAt: -1 }` | compound | My subscriptions (LRN-12) |
 | `ingestion_runs` | `{ startedAt: -1 }` | standard | Run history (ADM-03) |
 | `ingestion_runs` | `{ status: 1 }` | partial (`status: "RUNNING"`) | Detecting a run already in progress |
+| `ingestion_log_entries` | `{ runId: 1, occurredAt: -1 }` | compound | Run detail item log (ADM-05) |
+| `ingestion_log_entries` | `{ sourceId: 1, occurredAt: -1 }` | compound | Log filtered by source (ADM-05) |
+| `ingestion_log_entries` | `{ outcome: 1, occurredAt: -1 }` | compound | Failures across all runs (ADM-05) |
+| `ingestion_log_entries` | `{ occurredAt: -1 }` | TTL (`jlearning.ingestion.log.retention`, default 90 days) | Newest-first log, and expiry (DM-12) |
 
 ---
 
@@ -587,6 +615,7 @@ erDiagram
 | DM-9 | `version` fields on the mutable aggregates, for optimistic locking with Spring Data `@Version`. | Prevents an admin edit and an ingestion update to the same item from overwriting each other. |
 | DM-10 | Vector dimensions depend on the configured model. | Changing the model means rebuilding the vector index and running `ReembedContentItemsCommand`. `embeddingMeta.model` shows which items are stale. |
 | DM-11 | GUIDs (UUIDv7) are used for all entity IDs, generated in the domain (rules R1 to R4). | IDs don't depend on the database. They can be created before saving, which makes retried commands idempotent. Time-ordered UUIDv7 avoids the random index writes of UUIDv4. |
+| DM-12 | The ingestion log (ADM-05) is its own collection, `ingestion_log_entries`, not embedded in `ingestion_runs`, and expires through a TTL index. | Unlike source results, item entries are unbounded (a back-catalogue import can add thousands), so they are paged and indexed on their own. Only added, updated and failed items are logged; unchanged items stay as counts on the run. Changing the retention updates the index with `collMod` at startup. See `docs/contentIngestionLogging.md`. |
 
 ---
 

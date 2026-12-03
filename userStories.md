@@ -315,7 +315,7 @@ Every podcast list in the app uses the same row so the UI and API stay consisten
 - **Run now:** I can start ingestion for one source or for all active sources. If a run is already in progress, the request is rejected with "Ingestion already running" instead of starting a second run at the same time.
 - Adding a new source starts ingestion for that source automatically. If another run is in progress, the source is still added and the admin is told to use **Run now** when that run finishes (see D6).
 - **Run history:** a list of runs showing trigger (scheduled or manual), start and end times, status (`RUNNING`, `SUCCEEDED`, `PARTIALLY_FAILED` or `FAILED`), and totals.
-- **Run detail:** per-source counts of items added, updated, skipped and failed, with error messages for failed sources.
+- **Run detail:** per-source counts of items added, updated, skipped and failed, with error messages for failed sources. The items behind those counts are listed in the run's item log (ADM-05).
 - Sources that fail 3 runs in a row are flagged as **unhealthy** in the source list (ADM-01).
 
 **Implied operations:** `TriggerIngestionCommand { sourceId? }`, `GetIngestionRunsQuery { page, pageSize }`, `GetIngestionRunDetailsQuery { runId }`
@@ -337,6 +337,25 @@ Every podcast list in the app uses the same row so the UI and API stay consisten
 - The OPML is parsed with DTDs and external entities disabled; a DOCTYPE is rejected.
 
 **Implied operations:** `PreviewOpmlImportCommand { opml }`, `AddContentSourceCommand { …, startIngestion? }`
+
+---
+
+### ADM-05 — View the ingestion log · P1
+**As an** admin
+**I want to** see which content items each ingestion run added, updated or failed to ingest, and why
+**So that** I can confirm new episodes arrived and fix the feeds or items that keep failing.
+
+**Acceptance criteria**
+- Each content item that ingestion **adds** or **updates** is logged with its source, title, external ID, run and time.
+- Each content item that ingestion **fails** to read or save is logged with its source, title and external ID (when known), the stage it failed at, and a plain-language reason. A feed that can't be read is logged once per run as **Source failed**.
+- Unchanged items and "not modified" feeds are not logged; they remain counts on the run.
+- Logging works the same for every trigger (scheduled, Run now for one or all sources, a newly added source) and records whether the run covered one source or all of them.
+- **Ingestion log** screen (`/admin/ingestion/log`, the **Log** tab next to **Runs**): a table, newest first, filterable by outcome, source, trigger, run scope and date range, 20 rows per page. Run detail has an **Items** section with a **Failures only** toggle; the source list and edit screens link to the log for that source.
+- Entries are kept for 90 days by default (configurable). Logging never changes the outcome of ingestion.
+
+**Implied operations:** `SearchIngestionLogQuery { runId?, sourceId?, outcomes?, trigger?, runScope?, from?, to?, page, pageSize }`
+
+See `docs/contentIngestionLogging.md`.
 
 ---
 
@@ -511,6 +530,7 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 | D9 | A search with no keyword lists the filtered podcasts newest first, instead of returning a validation error. | Slice 3 choice. It lets a source's name on the details page link to that source's podcasts before the source pages (LRN-10) exist. |
 | D10 | The OPML import (ADM-04) parses on the server but adds sources one by one from the browser through the ADM-01 add command. | Each add fetches its feed (up to 40 s), so one batch request could time out. Per-row adds give live progress, per-row failures and retries, and identical validation. Writes are not atomic across the batch; duplicate checks make re-running safe. |
 | D11 | OPML imports are capped at 100 feeds, don't trigger ingestion per source, and don't store folder names. | Answered in the OPML plan review: limit "100"; ingestion after import "no need"; folders "no". The new sources are picked up by the next daily run. |
+| D12 | The ingestion log (ADM-05) records only added, updated and failed items, in its own collection that expires after 90 days by default. | Logging unchanged items would multiply the volume 10–50× and bury useful rows. Writing the log is best effort: a failed write is reported but never fails ingestion. |
 
 ---
 

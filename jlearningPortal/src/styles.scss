@@ -639,12 +639,47 @@ a:hover {
   margin-bottom: var(--space-4);
 }
 
-.page-header h1 {
+.page-header h1,
+.page-header h2 {
   margin: 0;
 }
 
 .breadcrumb {
   margin: 0 0 var(--space-2);
+}
+
+/* Ingestion: Runs / Log tabs (ADM-05) */
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs__tab {
+  padding: var(--space-2) var(--space-4);
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.tabs__tab:hover {
+  color: var(--color-text);
+}
+
+.tabs__tab--active {
+  color: var(--color-text);
+  font-weight: 600;
+  border-bottom-color: var(--color-primary);
+}
+
+.run-items {
+  margin-top: var(--space-6, 2rem);
+}
+
+.run-items .page-header .field {
+  margin: 0;
 }
 
 .filters {
@@ -717,6 +752,17 @@ a:hover {
   flex-wrap: wrap;
   gap: var(--space-2);
   justify-content: flex-end;
+}
+
+/* In a table, keep the cell a real table cell so its border lines up with the row. */
+.table td.row-actions {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table td.row-actions > * + * {
+  margin-left: var(--space-2);
 }
 
 .pager {

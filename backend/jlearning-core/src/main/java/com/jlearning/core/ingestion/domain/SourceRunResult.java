@@ -20,6 +20,7 @@ public record SourceRunResult(UUID sourceId, String sourceName, SourceRunStatus 
         errors = errors == null ? List.of() : errors.stream()
                 .filter(Objects::nonNull)
                 .map(SourceRunResult::shorten)
+                .filter(Objects::nonNull)
                 .limit(MAX_ERRORS)
                 .toList();
         durationMs = Math.max(0, durationMs);
@@ -35,7 +36,11 @@ public record SourceRunResult(UUID sourceId, String sourceName, SourceRunStatus 
                 durationMs);
     }
 
-    private static String shorten(String message) {
+    /** One line, at most {@value #MAX_ERROR_LENGTH} characters; null or blank becomes null. */
+    static String shorten(String message) {
+        if (message == null || message.isBlank()) {
+            return null;
+        }
         String oneLine = message.replaceAll("\\s+", " ").trim();
         return oneLine.length() > MAX_ERROR_LENGTH ? oneLine.substring(0, MAX_ERROR_LENGTH - 1) + "…" : oneLine;
     }

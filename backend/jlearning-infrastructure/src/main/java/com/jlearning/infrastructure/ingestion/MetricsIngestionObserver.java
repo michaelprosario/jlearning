@@ -1,5 +1,6 @@
 package com.jlearning.infrastructure.ingestion;
 
+import com.jlearning.core.ingestion.domain.IngestionLogEntry;
 import com.jlearning.core.ingestion.domain.IngestionRun;
 import com.jlearning.core.ingestion.domain.RunTotals;
 import com.jlearning.core.ingestion.domain.SourceRunResult;
@@ -9,9 +10,12 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * ING-01: logs a summary of each run and records Micrometer metrics, which the web module exports
@@ -20,7 +24,11 @@ import java.time.Duration;
  *   <li>{@code jlearning.ingestion.run.duration} (timer; tags trigger, status)</li>
  *   <li>{@code jlearning.ingestion.items} (counter; tag outcome = added, updated, skipped, failed)</li>
  *   <li>{@code jlearning.ingestion.source.failures} (counter; tag source)</li>
+ *   <li>{@code jlearning.ingestion.log.write.failures} (counter)</li>
  * </ul>
+ * It also writes each ingestion log entry (ADM-05) to the application log: failures at WARN, so they
+ * reach the log pipeline even if storing them fails, and successes at DEBUG. The entry's run, source
+ * and external ID are added to the MDC.
  */
 @Component
 public class MetricsIngestionObserver implements IngestionObserver {
@@ -63,6 +71,33 @@ public class MetricsIngestionObserver implements IngestionObserver {
                         .increment();
             }
         }
+    }
+
+    @Override
+    public void entriesProduced(List<IngestionLogEntry> entries) {
+        for (IngestionLogEntry e : entries) {
+            if (!e.isFailure() && !log.isDebugEnabled()) {
+                continue;
+            }
+            try (MDC.MDCCloseable run = MDC.putCloseable("runId", String.valueOf(e.runId()));
+                 MDC.MDCCloseable source = MDC.putCloseable("sourceId", String.valueOf(e.sourceId()));
+                 MDC.MDCCloseable item = MDC.putCloseable("externalId", String.valueOf(e.externalId()))) {
+                if (e.isFailure()) {
+                    log.warn("Ingestion {} ({}) for '{}'{}: {}", e.outcome(), e.failureStage(), e.sourceName(),
+                            e.itemTitle() == null ? "" : ", item \"" + e.itemTitle() + "\"", e.reason());
+                } else {
+                    log.debug("Ingestion {} item \"{}\" ({}) for '{}'", e.outcome(), e.itemTitle(), e.externalId(),
+                            e.sourceName());
+                }
+            }
+        }
+    }
+
+    @Override
+    public void logWriteFailed(IngestionRun run, UUID sourceId, int entryCount, RuntimeException error) {
+        log.warn("Could not write {} ingestion log entries for run {}, source {}: {}", entryCount, run.getId(),
+                sourceId, error.getMessage());
+        registry.counter("jlearning.ingestion.log.write.failures").increment();
     }
 
     private void count(String outcome, int amount) {

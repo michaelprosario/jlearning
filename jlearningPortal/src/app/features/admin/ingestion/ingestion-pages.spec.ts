@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IngestionRunPage } from './ingestion-run-page';
 import { IngestionRunsPage, POLL_INTERVAL_MS } from './ingestion-runs-page';
-import { IngestionRun, IngestionRunSummary } from './ingestion.models';
+import { IngestionLogPage } from './ingestion-log-page';
+import { IngestionLogEntry, IngestionRun, IngestionRunSummary } from './ingestion.models';
 
 @Component({ template: '' })
 class Blank {}
@@ -164,6 +165,7 @@ describe('Ingestion pages', () => {
   it('shows per-source results and errors for one run', async () => {
     const run: IngestionRun = {
       ...summary(),
+      itemLogAvailable: false,
       sourceResults: [
         {
           sourceId: 's1',
@@ -204,5 +206,163 @@ describe('Ingestion pages', () => {
     expect(rows[1].textContent).toContain('Broken Feed');
     expect(rows[1].textContent).toContain('HTTP 404 fetching feed');
     expect(rows[1].textContent).toContain('Failed');
+    expect(el.textContent).toContain('No item log is available for this run');
+  });
+
+  // ADM-05 ingestion log
+
+  function logEntry(overrides: Partial<IngestionLogEntry> = {}): IngestionLogEntry {
+    return {
+      id: 'e1',
+      runId: 'run-1',
+      trigger: 'MANUAL',
+      runScope: 'SINGLE_SOURCE',
+      sourceId: 's1',
+      sourceName: 'SE Radio',
+      contentItemId: 'item-1',
+      externalId: 'ep-612',
+      itemTitle: 'Episode 612',
+      outcome: 'ADDED',
+      failureStage: null,
+      reason: null,
+      occurredAt: '2026-12-03T02:00:14Z',
+      ...overrides,
+    };
+  }
+
+  const logPage = (items: IngestionLogEntry[]) => ({
+    items,
+    page: 0,
+    pageSize: 20,
+    totalItems: items.length,
+  });
+
+  function flushSources(): void {
+    http
+      .expectOne('/api/v1/admin/content-sources/search')
+      .flush(
+        ok({ items: [{ id: 's1', name: 'SE Radio' }], page: 0, pageSize: 100, totalItems: 1 }),
+      );
+  }
+
+  it('lists the ingestion log with outcome, reason and run', async () => {
+    const fixture = TestBed.createComponent(IngestionLogPage);
+    await fixture.whenStable();
+    flushSources();
+    const req = http.expectOne('/api/v1/admin/ingestion/log');
+    expect(req.request.body).toEqual({
+      runId: null,
+      sourceId: null,
+      outcomes: null,
+      trigger: null,
+      runScope: null,
+      from: null,
+      to: null,
+      page: 0,
+      pageSize: 20,
+    });
+    req.flush(
+      ok(
+        logPage([
+          logEntry(),
+          logEntry({
+            id: 'e2',
+            contentItemId: null,
+            externalId: 'guid-9',
+            itemTitle: 'Bad episode',
+            outcome: 'ITEM_FAILED',
+            failureStage: 'PARSE',
+            reason: 'Entry "Bad episode" was skipped because it has no enclosure URL.',
+          }),
+          logEntry({
+            id: 'e3',
+            contentItemId: null,
+            externalId: null,
+            itemTitle: null,
+            outcome: 'SOURCE_FAILED',
+            failureStage: 'FETCH',
+            reason: 'HTTP 500 fetching feed',
+            trigger: 'MANUAL',
+            runScope: 'ALL_SOURCES',
+          }),
+        ]),
+      ),
+    );
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(3);
+    expect(rows[0].textContent).toContain('Added');
+    expect(rows[0].textContent).toContain('Manual (one source)');
+    expect(rows[0].querySelector('th a')?.getAttribute('href')).toBe('/podcasts/item-1');
+    expect(rows[1].textContent).toContain('Item failed');
+    expect(rows[1].textContent).toContain('Entry could not be read');
+    expect(rows[1].textContent).toContain('no enclosure URL');
+    expect(rows[1].querySelector('th a')).toBeNull();
+    expect(rows[2].textContent).toContain('Whole feed');
+    expect(rows[2].textContent).toContain('Feed could not be read');
+    expect(rows[2].textContent).toContain('Manual (all)');
+    expect(el.querySelector('option[value="s1"]')?.textContent).toContain('SE Radio');
+  });
+
+  it('applies filters from the address, including whole days for the date range', async () => {
+    const fixture = TestBed.createComponent(IngestionLogPage);
+    fixture.componentRef.setInput('outcome', 'FAILURES');
+    fixture.componentRef.setInput('sourceId', 's1');
+    fixture.componentRef.setInput('scope', 'ALL_SOURCES');
+    fixture.componentRef.setInput('trigger', 'not-a-trigger');
+    fixture.componentRef.setInput('from', '2026-11-01');
+    fixture.componentRef.setInput('to', '2026-11-30');
+    await fixture.whenStable();
+    flushSources();
+    const req = http.expectOne('/api/v1/admin/ingestion/log');
+
+    expect(req.request.body).toEqual(
+      expect.objectContaining({
+        sourceId: 's1',
+        outcomes: ['ITEM_FAILED', 'SOURCE_FAILED'],
+        trigger: null,
+        runScope: 'ALL_SOURCES',
+        from: '2026-11-01T00:00:00.000Z',
+        to: '2026-12-01T00:00:00.000Z',
+      }),
+    );
+    req.flush(ok(logPage([])));
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No log entries');
+  });
+
+  it('shows the run item log with a failures-only toggle', async () => {
+    const run: IngestionRun = { ...summary(), itemLogAvailable: true, sourceResults: [] };
+    const fixture = TestBed.createComponent(IngestionRunPage);
+    fixture.componentRef.setInput('id', 'run-1');
+    await fixture.whenStable();
+    http.expectOne('/api/v1/admin/ingestion/run-details').flush(ok(run));
+    await settle(fixture);
+    const first = http.expectOne('/api/v1/admin/ingestion/log');
+    expect(first.request.body).toEqual(expect.objectContaining({ runId: 'run-1', outcomes: null }));
+    first.flush(ok(logPage([logEntry()])));
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const items = el.querySelector('[aria-label="Items in this run"]')!;
+    expect(items.textContent).toContain('Episode 612');
+    expect(items.querySelector('thead')?.textContent).not.toContain('Run');
+
+    const toggle = el.querySelector<HTMLInputElement>('#items-failures-only')!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    const filtered = http.expectOne('/api/v1/admin/ingestion/log');
+    expect(filtered.request.body).toEqual(
+      expect.objectContaining({
+        runId: 'run-1',
+        outcomes: ['ITEM_FAILED', 'SOURCE_FAILED'],
+        page: 0,
+      }),
+    );
+    filtered.flush(ok(logPage([])));
+    await settle(fixture);
+    expect(el.textContent).toContain('No items failed in this run.');
   });
 });

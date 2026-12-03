@@ -9,6 +9,10 @@
     {{ starting() ? 'Starting…' : 'Run now for all sources' }}
   </button>
 </div>
+<nav class="tabs" aria-label="Ingestion">
+  <a class="tabs__tab tabs__tab--active" routerLink="/admin/ingestion" aria-current="page">Runs</a>
+  <a class="tabs__tab" routerLink="/admin/ingestion/log">Log</a>
+</nav>
 <p class="field-hint">
   Ingestion imports new episodes from every active source once a day. Use Run now to import straight
   away.

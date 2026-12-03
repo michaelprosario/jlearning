@@ -131,6 +131,13 @@
                   [attr.aria-label]="'Edit ' + source.name"
                   >Edit</a
                 >
+                <a
+                  class="button button--small"
+                  routerLink="/admin/ingestion/log"
+                  [queryParams]="{ sourceId: source.id }"
+                  [attr.aria-label]="'Ingestion log for ' + source.name"
+                  >Log</a
+                >
                 @if (source.status === 'ACTIVE' && source.ingestionEnabled) {
                   <button
                     class="button button--small"

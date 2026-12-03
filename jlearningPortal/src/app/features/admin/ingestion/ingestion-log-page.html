@@ -1,0 +1,114 @@
+<div class="page-header">
+  <h1>Ingestion</h1>
+</div>
+<nav class="tabs" aria-label="Ingestion">
+  <a class="tabs__tab" routerLink="/admin/ingestion">Runs</a>
+  <a class="tabs__tab tabs__tab--active" routerLink="/admin/ingestion/log" aria-current="page"
+    >Log</a
+  >
+</nav>
+<p class="field-hint">
+  Every episode ingestion added, updated or failed to ingest, and every feed that couldn't be read.
+  Unchanged episodes aren't listed. Entries are kept for 90 days by default.
+</p>
+
+<form
+  class="filters"
+  role="search"
+  aria-label="Filter the ingestion log"
+  (submit)="onSearch($event)"
+>
+  <div class="field">
+    <label for="log-outcome">Outcome</label>
+    <select id="log-outcome" [formField]="filterForm.outcome">
+      <option value="">All outcomes</option>
+      <option value="ADDED">Added</option>
+      <option value="UPDATED">Updated</option>
+      <option value="FAILURES">Failures</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="log-source">Source</label>
+    <select id="log-source" [formField]="filterForm.sourceId">
+      <option value="">All sources</option>
+      @for (source of sources(); track source.id) {
+        <option [value]="source.id">{{ source.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="log-trigger">Trigger</label>
+    <select id="log-trigger" [formField]="filterForm.trigger">
+      <option value="">Any trigger</option>
+      @for (t of triggers; track t[0]) {
+        <option [value]="t[0]">{{ t[1] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="log-scope">Run scope</label>
+    <select id="log-scope" [formField]="filterForm.scope">
+      <option value="">Any scope</option>
+      @for (s of scopes; track s[0]) {
+        <option [value]="s[0]">{{ s[1] }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="log-from">From (UTC)</label>
+    <input id="log-from" type="date" [formField]="filterForm.from" />
+  </div>
+  <div class="field">
+    <label for="log-to">To (UTC)</label>
+    <input id="log-to" type="date" [formField]="filterForm.to" />
+  </div>
+  <div class="filters__actions">
+    <button class="button button--primary" type="submit">Search</button>
+    <button class="button" type="button" (click)="clearFilters()">Clear</button>
+  </div>
+</form>
+
+@if (error(); as message) {
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+}
+
+<div aria-live="polite" class="visually-hidden">
+  @if (page(); as result) {
+    {{ result.totalItems }} log {{ result.totalItems === 1 ? 'entry' : 'entries' }} found
+  }
+</div>
+
+@if (loading() && !page()) {
+  <p role="status">Loading the ingestion log…</p>
+} @else if (page(); as result) {
+  @if (result.items.length === 0) {
+    <div class="empty-state">
+      <h2>No log entries</h2>
+      <p>Nothing matches these filters. Try clearing them, or wait for the next ingestion run.</p>
+    </div>
+  } @else {
+    <app-ingestion-log-table [entries]="result.items" label="Ingestion log" />
+
+    @if (pageCount() > 1) {
+      <nav class="pager" aria-label="Pagination">
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page === 0"
+          (click)="load(result.page - 1)"
+        >
+          Previous
+        </button>
+        <span>Page {{ result.page + 1 }} of {{ pageCount() }}</span>
+        <button
+          class="button"
+          type="button"
+          [disabled]="result.page + 1 >= pageCount()"
+          (click)="load(result.page + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+}

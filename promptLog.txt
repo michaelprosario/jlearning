@@ -123,3 +123,18 @@ on login, I should navigate to recent items.
         - fields can be similar to recent items 
 
 
+===
+
+12/3
+
+Think about the following requirements.
+
+ingestion process / log success add of content item
+ingestion process / log success add of content item for failed item; log details of failure reason
+
+- system should log successful ingestion of content item
+- system should log errors and related reason for failure of content item
+- ingestion log should be viewable from a table
+- ingestion log should function for individual content source ingestion or bulk ingestion
+
+document tech spec in contentIngestionLogging.md 

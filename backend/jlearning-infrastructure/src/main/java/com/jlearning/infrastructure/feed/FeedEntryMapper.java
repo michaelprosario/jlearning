@@ -2,6 +2,7 @@ package com.jlearning.infrastructure.feed;
 
 import com.jlearning.core.catalog.domain.FeedEntry;
 import com.jlearning.core.catalog.domain.Playback;
+import com.jlearning.core.ingestion.port.FeedFetchResult.RejectedEntry;
 import com.rometools.rome.feed.atom.Category;
 import com.rometools.rome.feed.atom.Content;
 import com.rometools.rome.feed.atom.Entry;
@@ -34,8 +35,8 @@ public class FeedEntryMapper {
 
     static final String WATCH_URL = "https://www.youtube.com/watch?v=";
 
-    /** Entries ready to import, and one message per entry that couldn't be read. */
-    public record Mapped(List<FeedEntry> entries, List<String> rejected) {
+    /** Entries ready to import, and the entries that couldn't be read (ADM-05 logs each one). */
+    public record Mapped(List<FeedEntry> entries, List<RejectedEntry> rejected) {
     }
 
     /** ING-02 options. {@code now} decides whether a video is still upcoming. */
@@ -45,7 +46,8 @@ public class FeedEntryMapper {
     // RSS 2.0, including iTunes podcast tags
 
     public Mapped fromRss(Channel channel) {
-        return mapAll(channel.getItems(), this::fromRssItem, Item::getTitle);
+        return mapAll(channel.getItems(), this::fromRssItem, Item::getTitle,
+                item -> item.getGuid() == null ? null : item.getGuid().getValue());
     }
 
     private Optional<FeedEntry> fromRssItem(Item item) {
@@ -90,7 +92,7 @@ public class FeedEntryMapper {
     // Atom 1.0
 
     public Mapped fromAtom(Feed feed) {
-        return mapAll(feed.getEntries(), this::fromAtomEntry, Entry::getTitle);
+        return mapAll(feed.getEntries(), this::fromAtomEntry, Entry::getTitle, Entry::getId);
     }
 
     private Optional<FeedEntry> fromAtomEntry(Entry entry) {
@@ -128,7 +130,8 @@ public class FeedEntryMapper {
     // YouTube (Atom with yt: and media: extensions)
 
     public Mapped fromYouTube(Feed feed, YouTubeOptions options) {
-        return mapAll(feed.getEntries(), e -> fromYouTubeEntry(e, options), Entry::getTitle);
+        return mapAll(feed.getEntries(), e -> fromYouTubeEntry(e, options), Entry::getTitle,
+                e -> ForeignMarkup.text(e.getForeignMarkup(), ForeignMarkup.YOUTUBE, "videoId").orElse(e.getId()));
     }
 
     private Optional<FeedEntry> fromYouTubeEntry(Entry entry, YouTubeOptions options) {
@@ -163,19 +166,32 @@ public class FeedEntryMapper {
 
     // Shared helpers
 
-    private static <T> Mapped mapAll(List<T> raw, Function<T, Optional<FeedEntry>> map, Function<T, String> title) {
+    /**
+     * @param rawId the entry's ID as the feed gave it (guid, id or video ID), used only to identify a
+     *              rejected entry in the ingestion log
+     */
+    private static <T> Mapped mapAll(List<T> raw, Function<T, Optional<FeedEntry>> map, Function<T, String> title,
+                                     Function<T, String> rawId) {
         List<FeedEntry> entries = new ArrayList<>();
-        List<String> rejected = new ArrayList<>();
+        List<RejectedEntry> rejected = new ArrayList<>();
         for (T item : raw) {
             try {
                 map.apply(item).ifPresent(entries::add);
             } catch (RuntimeException e) {
-                String name = FeedText.oneLine(title.apply(item));
-                rejected.add((isBlank(name) ? "An entry" : "Entry \"" + name + "\"") + " was skipped because "
-                        + (e.getMessage() == null ? "it could not be read" : e.getMessage()) + ".");
+                rejected.add(new RejectedEntry(safely(rawId, item), FeedText.oneLine(safely(title, item)),
+                        e.getMessage()));
             }
         }
         return new Mapped(entries, rejected);
+    }
+
+    /** Reading details of an entry that already failed must not fail again. */
+    private static <T> String safely(Function<T, String> read, T item) {
+        try {
+            return read.apply(item);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static String atomTitle(Entry entry) {

@@ -5,7 +5,10 @@ import com.jlearning.core.ingestion.usecase.GetIngestionRunDetailsHandler;
 import com.jlearning.core.ingestion.usecase.GetIngestionRunDetailsQuery;
 import com.jlearning.core.ingestion.usecase.GetIngestionRunsHandler;
 import com.jlearning.core.ingestion.usecase.GetIngestionRunsQuery;
+import com.jlearning.core.ingestion.usecase.IngestionLogEntryView;
 import com.jlearning.core.ingestion.usecase.IngestionRunView;
+import com.jlearning.core.ingestion.usecase.SearchIngestionLogHandler;
+import com.jlearning.core.ingestion.usecase.SearchIngestionLogQuery;
 import com.jlearning.core.ingestion.usecase.TriggerIngestionCommand;
 import com.jlearning.core.ingestion.usecase.TriggerIngestionHandler;
 import com.jlearning.core.shared.PageResult;
@@ -24,10 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/** ADM-03. Every operation requires the {@code ADMIN} role (enforced in the security configuration). */
+/** ADM-03 and ADM-05. Every operation requires the {@code ADMIN} role (enforced in the security configuration). */
 @RestController
 @RequestMapping("/api/v1/admin/ingestion")
-@Tag(name = "Admin: ingestion", description = "ADM-03 trigger and monitor ingestion")
+@Tag(name = "Admin: ingestion", description = "ADM-03 trigger and monitor ingestion; ADM-05 ingestion log")
 @SecurityRequirement(name = "bearer")
 public class AdminIngestionController {
 
@@ -38,12 +41,14 @@ public class AdminIngestionController {
     private final TriggerIngestionHandler trigger;
     private final GetIngestionRunsHandler runs;
     private final GetIngestionRunDetailsHandler runDetails;
+    private final SearchIngestionLogHandler searchLog;
 
     public AdminIngestionController(TriggerIngestionHandler trigger, GetIngestionRunsHandler runs,
-                                    GetIngestionRunDetailsHandler runDetails) {
+                                    GetIngestionRunDetailsHandler runDetails, SearchIngestionLogHandler searchLog) {
         this.trigger = trigger;
         this.runs = runs;
         this.runDetails = runDetails;
+        this.searchLog = searchLog;
     }
 
     @PostMapping("/trigger")
@@ -68,5 +73,14 @@ public class AdminIngestionController {
     @Operation(summary = "GetIngestionRunDetailsQuery", description = "Per-source counts and errors for one run.")
     public ResponseEntity<ApiResult<IngestionRunView>> runDetails(@RequestBody GetIngestionRunDetailsQuery query) {
         return ResultResponses.toResponse(runDetails.handle(query));
+    }
+
+    @PostMapping("/log")
+    @Operation(summary = "SearchIngestionLogQuery",
+            description = "Ingestion log, newest first: items added, updated or failed, and sources whose feed "
+                    + "failed. Every filter is optional; 'from' is inclusive and 'to' exclusive.")
+    public ResponseEntity<ApiResult<PageResult<IngestionLogEntryView>>> log(
+            @RequestBody(required = false) SearchIngestionLogQuery query) {
+        return ResultResponses.toResponse(searchLog.handle(query));
     }
 }

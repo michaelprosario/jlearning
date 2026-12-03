@@ -58,7 +58,11 @@ class FeedEntryMapperTest {
 
         assertThat(mapped.entries()).extracting(FeedEntry::externalId).containsExactly("regular0001");
         assertThat(mapped.entries().get(0).originalUrl()).isEqualTo("https://www.youtube.com/watch?v=regular0001");
-        assertThat(mapped.rejected()).singleElement().asString().contains("Not a video").contains("no video ID");
+        assertThat(mapped.rejected()).singleElement().satisfies(r -> {
+            assertThat(r.title()).isEqualTo("Not a video");
+            assertThat(r.externalId()).isEqualTo("tag:example.com,2026:broken");
+            assertThat(r.message()).isEqualTo("Entry \"Not a video\" was skipped because it has no video ID.");
+        });
     }
 
     @Test
@@ -93,7 +97,10 @@ class FeedEntryMapperTest {
         FeedEntryMapper.Mapped mapped = mapper.fromRss((Channel) parse("rss-edge-cases.xml"));
 
         assertThat(mapped.entries()).hasSize(3);
-        assertThat(mapped.rejected()).singleElement().asString().contains("no guid, link, date or title");
+        assertThat(mapped.rejected()).singleElement().satisfies(r -> {
+            assertThat(r.externalId()).isNull();
+            assertThat(r.message()).isEqualTo("An entry was skipped because it has no guid, link, date or title.");
+        });
 
         FeedEntry noGuid = mapped.entries().get(0);
         assertThat(noGuid.externalId()).isEqualTo(FeedEntry.fallbackExternalId(

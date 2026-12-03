@@ -1,6 +1,9 @@
 package com.jlearning.infrastructure.persistence;
 
 import com.jlearning.core.ingestion.domain.RunStatus;
+import com.jlearning.infrastructure.ingestion.IngestionProperties;
+import com.jlearning.infrastructure.persistence.ingestionlog.IngestionLogEntryDocument;
+import com.jlearning.infrastructure.persistence.ingestionlog.MongoIngestionLogRepository;
 import com.jlearning.infrastructure.persistence.bookmark.BookmarkDocument;
 import com.jlearning.infrastructure.persistence.bookmark.MongoBookmarkRepository;
 import com.jlearning.infrastructure.persistence.contentitem.ContentItemDocument;
@@ -19,9 +22,13 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.PartialIndexFilter;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.data.mongodb.core.index.IndexOperations;
 import org.springframework.data.mongodb.core.index.TextIndexDefinition;
 import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.Optional;
 
 /**
  * Creates the indexes listed in domainEntities.md at startup. Unique indexes have fixed names so
@@ -33,9 +40,11 @@ public class MongoIndexInitializer implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(MongoIndexInitializer.class);
 
     private final MongoTemplate mongo;
+    private final Duration logRetention;
 
-    public MongoIndexInitializer(MongoTemplate mongo) {
+    public MongoIndexInitializer(MongoTemplate mongo, IngestionProperties ingestion) {
         this.mongo = mongo;
+        this.logRetention = ingestion.log().retention();
     }
 
     @Override
@@ -85,6 +94,36 @@ public class MongoIndexInitializer implements InitializingBean {
         runs.ensureIndex(new Index("status", Sort.Direction.ASC)
                 .partial(PartialIndexFilter.of(Criteria.where("status").is(RunStatus.RUNNING.name())))
                 .named("ix_ingestion_runs_running"));
+
+        IndexOperations ingestionLog = mongo.indexOps(IngestionLogEntryDocument.class);
+        ingestionLog.ensureIndex(new Index("runId", Sort.Direction.ASC).on("occurredAt", Sort.Direction.DESC)
+                .named(MongoIngestionLogRepository.RUN_INDEX));
+        ingestionLog.ensureIndex(new Index("sourceId", Sort.Direction.ASC).on("occurredAt", Sort.Direction.DESC)
+                .named(MongoIngestionLogRepository.SOURCE_INDEX));
+        ingestionLog.ensureIndex(new Index("outcome", Sort.Direction.ASC).on("occurredAt", Sort.Direction.DESC)
+                .named(MongoIngestionLogRepository.OUTCOME_INDEX));
+        ensureLogTtlIndex(ingestionLog);
         log.info("MongoDB indexes verified");
+    }
+
+    /**
+     * ADM-05 retention. Creating a TTL index again with a different expiry fails, so when the
+     * configured retention has changed the existing index is updated with {@code collMod}.
+     */
+    private void ensureLogTtlIndex(IndexOperations ingestionLog) {
+        Optional<IndexInfo> existing = ingestionLog.getIndexInfo().stream()
+                .filter(i -> MongoIngestionLogRepository.TTL_INDEX.equals(i.getName()))
+                .findFirst();
+        if (existing.isEmpty()) {
+            ingestionLog.ensureIndex(new Index("occurredAt", Sort.Direction.DESC).expire(logRetention)
+                    .named(MongoIngestionLogRepository.TTL_INDEX));
+            return;
+        }
+        if (!existing.get().getExpireAfter().map(logRetention::equals).orElse(false)) {
+            mongo.getDb().runCommand(new org.bson.Document("collMod", IngestionLogEntryDocument.COLLECTION)
+                    .append("index", new org.bson.Document("name", MongoIngestionLogRepository.TTL_INDEX)
+                            .append("expireAfterSeconds", logRetention.toSeconds())));
+            log.info("Ingestion log retention changed to {}", logRetention);
+        }
     }
 }

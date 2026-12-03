@@ -38,7 +38,7 @@ class FeedDownloaderTest {
     }
 
     private FeedDownloader downloader(Duration budget) {
-        IngestionProperties props = new IngestionProperties(null, null, null, budget, 3, Duration.ofSeconds(2), null);
+        IngestionProperties props = new IngestionProperties(null, null, null, budget, 3, Duration.ofSeconds(2), null, null);
         Clock clock = () -> now;
         return new FeedDownloader(fetcher, props, clock, d -> {
             sleeps.add(d);

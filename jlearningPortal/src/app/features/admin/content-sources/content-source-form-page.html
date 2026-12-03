@@ -1,5 +1,12 @@
 <p class="breadcrumb"><a routerLink="/admin/content-sources">Content sources</a></p>
-<h1>{{ isEdit() ? 'Edit content source' : 'Add content source' }}</h1>
+<div class="page-header">
+  <h1>{{ isEdit() ? 'Edit content source' : 'Add content source' }}</h1>
+  @if (id(); as sourceId) {
+    <a class="button" routerLink="/admin/ingestion/log" [queryParams]="{ sourceId }"
+      >View ingestion log</a
+    >
+  }
+</div>
 
 @if (loadError(); as message) {
   <p class="alert alert--error" role="alert">{{ message }}</p>

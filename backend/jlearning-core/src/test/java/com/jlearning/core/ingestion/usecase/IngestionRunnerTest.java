@@ -314,7 +314,7 @@ class IngestionRunnerTest {
         items.failingExternalIds.add("ep2");
         feeds.respond(s, new FeedFetchResult.Fetched(
                 List.of(Entries.audio("ep1", "Episode 1"), Entries.audio("ep2", "Episode 2")),
-                List.of("An entry without an ID, link or date was skipped."), null));
+                List.of(new FeedFetchResult.RejectedEntry(null, null, "it has no ID, link or date")), null));
 
         SourceRunResult r = resultFor(runScheduled(), s);
 

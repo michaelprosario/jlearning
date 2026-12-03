@@ -39,6 +39,9 @@ jlearning:
     source-timeout: 60s
     max-attempts: 3
     initial-backoff: 2s
+    log:
+      enabled: ${INGESTION_LOG_ENABLED:true}
+      retention: ${INGESTION_LOG_RETENTION:90d}
     youtube:
       skip-shorts: true
       skip-upcoming: true

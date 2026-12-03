@@ -52,6 +52,12 @@ export const routes: Routes = [
           import('./features/admin/ingestion/ingestion-runs-page').then((m) => m.IngestionRunsPage),
       },
       {
+        path: 'ingestion/log',
+        title: 'Ingestion log',
+        loadComponent: () =>
+          import('./features/admin/ingestion/ingestion-log-page').then((m) => m.IngestionLogPage),
+      },
+      {
         path: 'ingestion/runs/:id',
         title: 'Ingestion run',
         loadComponent: () =>
