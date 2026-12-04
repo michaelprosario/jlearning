@@ -13,13 +13,16 @@ public class ConsoleRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private final IngestCommand ingest;
     private final StatusCommand status;
+    private final EmbedCommand embed;
     private final ConsolePrinter printer;
     private final String logFile;
     private int exitCode = ExitCodes.OK;
 
-    public ConsoleRunner(IngestCommand ingest, StatusCommand status, ConsolePrinter printer, String logFile) {
+    public ConsoleRunner(IngestCommand ingest, StatusCommand status, EmbedCommand embed, ConsolePrinter printer,
+                         String logFile) {
         this.ingest = ingest;
         this.status = status;
+        this.embed = embed;
         this.printer = printer;
         this.logFile = logFile;
     }
@@ -47,6 +50,7 @@ public class ConsoleRunner implements ApplicationRunner, ExitCodeGenerator {
                 }
                 case STATUS -> status.run(parsed);
                 case INGEST -> ingest.run(parsed);
+                case EMBED -> embed.run(parsed);
             };
         } catch (RuntimeException e) {
             log.error("Ingestion console failed", e);

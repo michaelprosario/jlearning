@@ -1,5 +1,6 @@
 package com.jlearning.console;
 
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
 import com.jlearning.console.ConsoleArguments.Output;
 import com.jlearning.console.ConsolePrinter.Mark;
 import com.jlearning.core.catalog.domain.ContentSource;
@@ -103,6 +104,22 @@ public class ConsoleProgressObserver implements IngestionObserver, AutoCloseable
             }
             // SOURCE_FAILED is shown on the source's result line.
         }
+    }
+
+    @Override
+    public void embeddingStarted(IngestionRun run, long pendingCount) {
+        if (!quiet()) {
+            printer.event(printer.mark(Mark.START) + " Embedding " + (pendingCount < 0 ? "pending" : pendingCount)
+                    + (pendingCount == 1 ? " item" : " items") + " waiting for an embedding");
+        }
+    }
+
+    @Override
+    public void embeddingFinished(IngestionRun run, EmbeddingRunResult result) {
+        if (quiet() && result.failed() == 0) {
+            return;
+        }
+        printer.event(EmbedCommand.describe(printer, result));
     }
 
     @Override

@@ -1,0 +1,220 @@
+<div class="page-header">
+  <h1>Semantic search</h1>
+</div>
+<p class="field-hint">
+  Each content item gets an embedding made from its title and description, so it can be found by
+  meaning, not just matching words. Ingestion embeds new and changed episodes after every run.
+</p>
+
+<section aria-labelledby="embeddings-heading">
+  <h2 id="embeddings-heading">Embeddings</h2>
+
+  @if (statusError(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  @if (status(); as s) {
+    @if (!s.enabled) {
+      <p class="alert alert--info" role="status">
+        Embeddings are turned off on this server. Set EMBEDDING_ENABLED=true and provide the model
+        files to use semantic search.
+      </p>
+    } @else {
+      <dl class="run-summary">
+        <div>
+          <dt>Model</dt>
+          <dd>
+            {{ s.model }} <span class="cell-sub">{{ s.dimensions }} dimensions</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Embedded</dt>
+          <dd>
+            {{ s.embeddedItems | number }} of {{ s.totalItems | number }} items ({{ coverage() }}%)
+          </dd>
+        </div>
+        <div>
+          <dt>Waiting</dt>
+          <dd [class.text-danger]="s.pendingItems > 0 && !s.populateRunning">
+            {{ s.pendingItems | number }} items
+          </dd>
+        </div>
+        <div>
+          <dt>Search index</dt>
+          <dd>
+            <span
+              class="badge"
+              [class.badge--ok]="s.indexStatus === 'READY' || s.indexStatus === 'NOT_APPLICABLE'"
+              [class.badge--warn]="s.indexStatus === 'BUILDING'"
+              [class.badge--danger]="s.indexStatus === 'MISSING'"
+              >{{ indexLabels[s.indexStatus] }}</span
+            >
+          </dd>
+        </div>
+        @if (s.lastPass; as last) {
+          <div>
+            <dt>Last pass</dt>
+            <dd>
+              {{ last.embedded | number }} embedded, {{ last.alreadyEmbedded | number }} already
+              current,
+              <span [class.text-danger]="last.failed > 0">{{ last.failed | number }} failed</span>
+              @if (s.lastPassFinishedAt) {
+                <span class="cell-sub">{{ s.lastPassFinishedAt | date: 'medium' }}</span>
+              }
+              @if (last.skippedReason) {
+                <span class="cell-sub">{{ skipLabels[last.skippedReason] }}</span>
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+
+      <div class="filters" role="group" aria-label="Populate embeddings">
+        <div class="field">
+          <label for="populate-scope">Items to check</label>
+          <select id="populate-scope" [value]="populateScope()" (change)="setScope($event)">
+            <option value="PENDING">Items waiting for an embedding</option>
+            <option value="ALL">Every item (repairs missing embeddings)</option>
+          </select>
+        </div>
+        <div class="filters__actions">
+          <button
+            class="button button--primary"
+            type="button"
+            [disabled]="starting() || s.populateRunning"
+            (click)="populate()"
+          >
+            {{
+              s.populateRunning ? 'Embedding…' : starting() ? 'Starting…' : 'Populate embeddings'
+            }}
+          </button>
+        </div>
+      </div>
+      <p class="field-hint">
+        Items that already have an embedding for this model and text are never embedded again.
+        @if (s.populateRunning) {
+          Embedding is in progress; the counts refresh on their own.
+        }
+      </p>
+    }
+  } @else if (!statusError()) {
+    <p role="status">Loading embedding status…</p>
+  }
+
+  <div aria-live="polite">
+    @if (notice(); as message) {
+      <p class="alert alert--success" role="status">{{ message }}</p>
+    }
+  </div>
+  @if (populateError(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+</section>
+
+<section aria-labelledby="try-heading">
+  <h2 id="try-heading">Try a search</h2>
+
+  <form class="filters" role="search" aria-label="Semantic search" (submit)="onSearch($event)">
+    <div class="field filters__keyword">
+      <label for="semantic-query">Search by meaning</label>
+      <input
+        id="semantic-query"
+        type="search"
+        placeholder="e.g. dependency injection"
+        [formField]="searchForm.query"
+        [attr.aria-invalid]="fieldError('query') ? 'true' : null"
+        [attr.aria-describedby]="fieldError('query') ? 'semantic-query-error' : null"
+      />
+      @if (fieldError('query'); as message) {
+        <p class="field-error" id="semantic-query-error">{{ message }}</p>
+      }
+    </div>
+    <div class="field">
+      <label for="semantic-source">Source</label>
+      <select id="semantic-source" [formField]="searchForm.sourceId">
+        <option value="">All sources</option>
+        @for (source of sources(); track source.id) {
+          <option [value]="source.id">{{ source.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="semantic-limit">Results</label>
+      <select id="semantic-limit" [formField]="searchForm.limit">
+        @for (n of limits; track n) {
+          <option [value]="n">{{ n }}</option>
+        }
+      </select>
+    </div>
+    <div class="field field--checkbox">
+      <input id="semantic-hidden" type="checkbox" [formField]="searchForm.includeHidden" />
+      <label for="semantic-hidden">Include hidden items</label>
+    </div>
+    <div class="filters__actions">
+      <button class="button button--primary" type="submit" [disabled]="searching() || !canSearch()">
+        {{ searching() ? 'Searching…' : 'Search' }}
+      </button>
+    </div>
+  </form>
+
+  @if (searchError(); as message) {
+    <p class="alert alert--error" role="alert">{{ message }}</p>
+  }
+
+  @if (result(); as r) {
+    <p class="field-hint" role="status">
+      {{ r.results.length }} {{ r.results.length === 1 ? 'match' : 'matches' }} for “{{ r.query }}”
+      in {{ r.tookMs }} ms. Scores run from 0 to 1; higher is closer in meaning.
+    </p>
+    @if (r.results.length === 0) {
+      <div class="empty-state">
+        <h3>No similar items</h3>
+        <p>Are embeddings populated? Check the counts above.</p>
+      </div>
+    } @else {
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Semantic search results">
+        <table class="table">
+          <caption class="visually-hidden">
+            Content items closest in meaning to “{{
+              r.query
+            }}”, best match first
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Score</th>
+              <th scope="col">Episode</th>
+              <th scope="col">Source</th>
+              <th scope="col">Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of r.results; track m.contentItemId; let i = $index) {
+              <tr>
+                <td>{{ i + 1 }}</td>
+                <td>{{ m.score | number: '1.3-3' }}</td>
+                <th scope="row">
+                  <a class="cell-title" [routerLink]="['/podcasts', m.contentItemId]">{{
+                    m.title
+                  }}</a>
+                  @if (m.visibility === 'HIDDEN') {
+                    <span class="badge badge--muted">Hidden</span>
+                  }
+                  @if (m.descriptionSnippet) {
+                    <span class="cell-sub">{{ m.descriptionSnippet }}</span>
+                  }
+                </th>
+                <td>{{ m.sourceName }}</td>
+                <td>
+                  <time [attr.datetime]="m.contentDate">{{
+                    m.contentDate | date: 'mediumDate'
+                  }}</time>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

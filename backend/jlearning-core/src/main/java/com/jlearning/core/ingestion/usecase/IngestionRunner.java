@@ -2,6 +2,10 @@ package com.jlearning.core.ingestion.usecase;
 
 import com.jlearning.core.catalog.domain.ContentSource;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.embedding.domain.EmbeddingFailure;
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
+import com.jlearning.core.embedding.domain.EmbeddingSkipReason;
+import com.jlearning.core.embedding.usecase.ContentEmbedder;
 import com.jlearning.core.ingestion.domain.FailureStage;
 import com.jlearning.core.ingestion.domain.IngestionLogEntry;
 import com.jlearning.core.ingestion.domain.IngestionRun;
@@ -20,7 +24,11 @@ import com.jlearning.core.shared.port.IdGenerator;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,6 +44,11 @@ import java.util.UUID;
  * Every trigger and scope goes through {@link #execute}, so it is also where each source's ingestion
  * log entries are stored (ADM-05). Storing them is best effort and never changes the run. The
  * observer hears about each source as it starts and finishes, for live progress (console app).
+ *
+ * <p>After the sources, an <b>embedding phase</b> (ING-05) checks every content item still waiting for
+ * an embedding and embeds the ones that don't have a current one (docs/semanticSearch.md §6). Its
+ * result is recorded on the run, and items that can't be embedded are logged with stage
+ * {@code EMBED}. Like logging, it never changes the run's status.
  */
 public class IngestionRunner {
 
@@ -47,6 +60,7 @@ public class IngestionRunner {
     private final SourceIngester ingester;
     private final IngestionObserver observer;
     private final IngestionLogRepository ingestionLog;
+    private final ContentEmbedder embedder;
     private final IdGenerator ids;
     private final Clock clock;
 
@@ -59,6 +73,14 @@ public class IngestionRunner {
     public IngestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
                            SourceIngester ingester, IngestionObserver observer, IngestionLogRepository ingestionLog,
                            IdGenerator ids, Clock clock) {
+        this(sources, runs, lock, ingester, observer, ingestionLog, null, ids, clock);
+    }
+
+    /** @param embedder runs the embedding phase after the sources; null for no embedding phase */
+    public IngestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
+                           SourceIngester ingester, IngestionObserver observer, IngestionLogRepository ingestionLog,
+                           ContentEmbedder embedder, IdGenerator ids, Clock clock) {
+        this.embedder = embedder;
         this.ingestionLog = ingestionLog == null ? IngestionLogRepository.NONE : ingestionLog;
         this.sources = sources;
         this.runs = runs;
@@ -163,6 +185,7 @@ public class IngestionRunner {
                 notify(() -> observer.sourceFinished(run, ingested.result(), current, total));
             }
             if (run.isRunning()) {
+                embed(run, context, cancel);
                 run.complete(clock.now());
             }
         } catch (RuntimeException e) {
@@ -204,6 +227,66 @@ public class IngestionRunner {
                             Duration.between(began, clock.now()).toMillis()),
                     List.of(IngestionLogEntry.sourceFailed(ids.newId(), context, source, FailureStage.UNEXPECTED,
                             reason, clock.now())));
+        }
+    }
+
+    /**
+     * ING-05 embedding phase. Every failure is caught: an item that can't be embedded is still saved,
+     * stays pending and is retried next run.
+     */
+    private void embed(IngestionRun run, RunContext context, CancellationSignal cancel) {
+        if (embedder == null) {
+            return;
+        }
+        if (!embedder.isEnabled()) {
+            run.recordEmbedding(EmbeddingRunResult.skipped(null, EmbeddingSkipReason.DISABLED));
+            return;
+        }
+        long pending;
+        try {
+            pending = embedder.pendingCount();
+        } catch (RuntimeException e) {
+            pending = -1;
+        }
+        long pendingCount = pending;
+        notify(() -> observer.embeddingStarted(run, pendingCount));
+
+        List<EmbeddingFailure> failures = new ArrayList<>();
+        EmbeddingRunResult result;
+        try {
+            result = embedder.embedPending(cancel, new ContentEmbedder.Listener() {
+                @Override
+                public void itemFailed(EmbeddingFailure failure) {
+                    failures.add(failure);
+                }
+            });
+        } catch (RuntimeException e) {
+            result = EmbeddingRunResult.skipped(embedder.model(), EmbeddingSkipReason.ERROR);
+        }
+        run.recordEmbedding(result);
+        appendEmbeddingFailures(run, context, failures);
+        EmbeddingRunResult finished = result;
+        notify(() -> observer.embeddingFinished(run, finished));
+    }
+
+    private void appendEmbeddingFailures(IngestionRun run, RunContext context, List<EmbeddingFailure> failures) {
+        Map<UUID, String> sourceNames = new HashMap<>();
+        Map<UUID, List<IngestionLogEntry>> bySource = new LinkedHashMap<>();
+        for (EmbeddingFailure failure : failures) {
+            UUID sourceId = failure.item().getSourceId();
+            String sourceName = sourceNames.computeIfAbsent(sourceId, this::sourceName);
+            bySource.computeIfAbsent(sourceId, id -> new ArrayList<>()).add(IngestionLogEntry.itemFailed(ids.newId(),
+                    context, sourceId, sourceName, failure.item().getId(), failure.item().getExternalId(),
+                    failure.item().getTitle(), FailureStage.EMBED, failure.reason(), clock.now()));
+        }
+        bySource.forEach((sourceId, entries) -> appendLog(run, sourceId, entries));
+    }
+
+    private String sourceName(UUID sourceId) {
+        try {
+            return sources.findById(sourceId).map(ContentSource::getName).orElse("(deleted source)");
+        } catch (RuntimeException e) {
+            return "(unknown source)";
         }
     }
 

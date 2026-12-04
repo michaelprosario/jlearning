@@ -1,5 +1,6 @@
 package com.jlearning.infrastructure.persistence.ingestionrun;
 
+import com.jlearning.core.embedding.domain.EmbeddingSkipReason;
 import com.jlearning.core.ingestion.domain.IngestionTrigger;
 import com.jlearning.core.ingestion.domain.RunStatus;
 import com.jlearning.core.ingestion.domain.SourceRunStatus;
@@ -31,6 +32,33 @@ public class IngestionRunDocument {
     private TotalsDocument totals;
     private List<SourceResultDocument> sourceResults;
     private String failureReason;
+    /** ING-05: the run's embedding phase; absent on runs from before it existed. */
+    private EmbeddingDocument embedding;
+
+    public static class EmbeddingDocument {
+        private String model;
+        private int checked;
+        private int embedded;
+        private int alreadyEmbedded;
+        private int failed;
+        private long durationMs;
+        private EmbeddingSkipReason skippedReason;
+
+        public String getModel() { return model; }
+        public void setModel(String model) { this.model = model; }
+        public int getChecked() { return checked; }
+        public void setChecked(int checked) { this.checked = checked; }
+        public int getEmbedded() { return embedded; }
+        public void setEmbedded(int embedded) { this.embedded = embedded; }
+        public int getAlreadyEmbedded() { return alreadyEmbedded; }
+        public void setAlreadyEmbedded(int alreadyEmbedded) { this.alreadyEmbedded = alreadyEmbedded; }
+        public int getFailed() { return failed; }
+        public void setFailed(int failed) { this.failed = failed; }
+        public long getDurationMs() { return durationMs; }
+        public void setDurationMs(long durationMs) { this.durationMs = durationMs; }
+        public EmbeddingSkipReason getSkippedReason() { return skippedReason; }
+        public void setSkippedReason(EmbeddingSkipReason skippedReason) { this.skippedReason = skippedReason; }
+    }
 
     public static class TotalsDocument {
         private int sourcesProcessed;
@@ -107,4 +135,6 @@ public class IngestionRunDocument {
     public void setSourceResults(List<SourceResultDocument> sourceResults) { this.sourceResults = sourceResults; }
     public String getFailureReason() { return failureReason; }
     public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
+    public EmbeddingDocument getEmbedding() { return embedding; }
+    public void setEmbedding(EmbeddingDocument embedding) { this.embedding = embedding; }
 }

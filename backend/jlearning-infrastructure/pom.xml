@@ -47,6 +47,15 @@
             <groupId>net.javacrumbs.shedlock</groupId>
             <artifactId>shedlock-provider-mongo</artifactId>
         </dependency>
+        <!-- ING-05: bge-small-en-v1.5 embeddings, run in-process (docs/semanticSearch.md §8.1). -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.djl.huggingface</groupId>
+            <artifactId>tokenizers</artifactId>
+        </dependency>
         <!-- ING-01: ingestion metrics, exported over OTLP by the web module. -->
         <dependency>
             <groupId>io.micrometer</groupId>

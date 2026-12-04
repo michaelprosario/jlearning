@@ -10,14 +10,16 @@ import java.util.UUID;
  * <pre>
  *   [ingest] [--source=&lt;uuid&gt;] [--trigger=scheduled|manual] [--quiet | --verbose]
  *   status [--limit=N]
+ *   embed [--all] [--quiet]
  *   --help
  * </pre>
  * Options with a dot in the name ({@code --logging.file.name=…}, {@code --jlearning.ingestion.…}) are
  * Spring properties: Spring reads them and this parser ignores them.
  */
-public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled, Output output, int limit) {
+public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled, Output output, int limit,
+                               boolean all) {
 
-    public enum Command { INGEST, STATUS, HELP }
+    public enum Command { INGEST, STATUS, EMBED, HELP }
 
     public enum Output { NORMAL, QUIET, VERBOSE }
 
@@ -26,8 +28,10 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
     public static final String USAGE = """
             Usage: java -jar jlearning-ingest.jar [ingest] [options]
                    java -jar jlearning-ingest.jar status [--limit=N]
+                   java -jar jlearning-ingest.jar embed [--all]
 
             Runs one ingestion pass over every active, ingestion-enabled content source, then exits.
+            Each pass ends by embedding new and changed items. "embed" only creates missing embeddings.
 
             Options:
               --source=<uuid>              ingest one source only
@@ -35,11 +39,13 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
               --quiet                      print only the summary and errors
               --verbose                    also print added and updated items, and framework logs
               --limit=N                    status: how many recent runs to show (default 5)
+              --all                        embed: check every item, not only those waiting for an embedding
               --help                       show this help
 
-            Environment: MONGODB_URI (required in production), INGEST_LOG_FILE (default logs/ingestion-console.log)
+            Environment: MONGODB_URI (required in production), INGEST_LOG_FILE (default logs/ingestion-console.log),
+                         EMBEDDING_ENABLED, EMBEDDING_MODEL_DIR
             Exit codes: 0 ok, 1 failed, 2 usage error, 3 partially failed, 4 already running,
-                        5 source not found or not ingestible, 130 cancelled
+                        5 source not found or not ingestible, 6 embeddings turned off, 130 cancelled
             """;
 
     /** Thrown for a command line we can't understand; maps to exit code 2. */
@@ -56,6 +62,7 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
         boolean quiet = false;
         boolean verbose = false;
         Integer limit = null;
+        boolean all = false;
         List<String> positional = new ArrayList<>();
 
         for (String arg : args == null ? new String[0] : args) {
@@ -80,6 +87,7 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
                 case "source" -> sourceId = uuid(required(name, value));
                 case "trigger" -> scheduled = trigger(required(name, value));
                 case "limit" -> limit = positive(name, required(name, value));
+                case "all" -> all = true;
                 default -> throw new UsageException("Unknown option --" + name + ".");
             }
         }
@@ -92,6 +100,7 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
             command = switch (verb) {
                 case "ingest" -> Command.INGEST;
                 case "status" -> Command.STATUS;
+                case "embed" -> Command.EMBED;
                 case "help" -> Command.HELP;
                 default -> throw new UsageException("Unknown command '" + positional.get(0) + "'.");
             };
@@ -102,8 +111,14 @@ public record ConsoleArguments(Command command, UUID sourceId, boolean scheduled
         if (command == Command.STATUS && sourceId != null) {
             throw new UsageException("--source can't be used with status.");
         }
+        if (command == Command.EMBED && sourceId != null) {
+            throw new UsageException("--source can't be used with embed.");
+        }
+        if (all && command != Command.EMBED) {
+            throw new UsageException("--all can only be used with embed.");
+        }
         Output output = quiet ? Output.QUIET : verbose ? Output.VERBOSE : Output.NORMAL;
-        return new ConsoleArguments(command, sourceId, scheduled, output, limit == null ? DEFAULT_LIMIT : limit);
+        return new ConsoleArguments(command, sourceId, scheduled, output, limit == null ? DEFAULT_LIMIT : limit, all);
     }
 
     private static String required(String name, String value) {

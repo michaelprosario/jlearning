@@ -19,7 +19,7 @@ class ExitCodesTest {
     static IngestionRunView run(RunStatus status) {
         Instant at = Instant.parse("2026-12-03T02:00:00Z");
         return new IngestionRunView(UUID.randomUUID(), IngestionTrigger.SCHEDULED, null, null, null, status, at, at,
-                RunTotals.ZERO, null, List.of(), true);
+                RunTotals.ZERO, null, List.of(), true, null);
     }
 
     @Test

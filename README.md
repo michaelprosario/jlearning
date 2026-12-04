@@ -20,8 +20,12 @@ Dependencies point inward: `web → infrastructure → core`, and `web → core`
 ## Run locally
 
 ```bash
-# 1. MongoDB
+# 1. MongoDB (Atlas local: MongoDB with Atlas Vector Search)
 docker compose -f localDevDocker/docker-compose.yml up -d
+
+# Optional, for semantic search: download the embedding model (~130 MB) once,
+# then start the API below with EMBEDDING_ENABLED=true EMBEDDING_MODEL_DIR=~/.cache/jlearning/models/bge-small-en-v1.5
+scripts/download-embedding-model.sh
 
 # 2. API on http://localhost:8080 (Swagger UI: /swagger-ui.html)
 cd backend
@@ -34,7 +38,9 @@ npm install
 npm start
 ```
 
-The `local` profile seeds an admin account (`admin` / `change-me-admin-password`) and uses a development JWT secret, so none of the variables below are needed for local development.
+The `local` profile seeds an admin account (`admin` / `change-me-admin-password`) and uses a development JWT secret, so none of the variables below are needed for local development. Embeddings stay off unless you turn them on; everything else works without the model.
+
+The local MongoDB is the `mongodb/mongodb-atlas-local` image, a one-node replica set, so connection strings to it need `?directConnection=true` (the built-in default has it). It uses new Docker volumes: data from the old `mongo:7` volume isn't carried over, so add your sources again or re-import your OPML.
 
 ## Environment variables
 
@@ -69,7 +75,12 @@ The admin is created at startup only while no admin exists (NFR-07). After the f
 | `PORTAL_LOCATION` | `file:/app/static/` | Where the built portal is, in the `prod` profile. The image puts it there. |
 | `OTEL_METRICS_EXPORT_ENABLED`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | off, `http://localhost:4318/v1/metrics` | Send ingestion metrics to an OpenTelemetry collector. |
 | `SPRING_PROFILES_ACTIVE` | `prod` in the image | `local` for development, `prod` for the container. |
-| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` in the image | JVM flags, without rebuilding. |
+| `EMBEDDING_ENABLED` | `true` in the image, `false` otherwise | Content item embeddings and semantic search ([docs/semanticSearch.md](docs/semanticSearch.md)). When `true`, startup fails if the model files are missing. |
+| `EMBEDDING_MODEL_DIR` | `/app/models/bge-small-en-v1.5` (the image ships it there) | Directory with the bge-small-en-v1.5 `model.onnx` and `tokenizer.json`. `scripts/download-embedding-model.sh` fetches them. |
+| `EMBEDDING_MAX_ITEMS_PER_RUN` | `5000` | Most items an ingestion run embeds; the rest wait for the next run or **Populate embeddings**. |
+| `EMBEDDING_THREADS` | half the CPUs | Threads the embedding model may use. |
+| `VECTOR_SEARCH_MODE` | `atlas` | `atlas` uses Atlas Vector Search (Atlas, or the `mongodb-atlas-local` image); the app creates the index at startup. `exact` scores every vector in Java, for plain MongoDB. |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Doffline=true` in the image | JVM flags, without rebuilding. The heap is kept to 60% because the embedding model lives outside it. |
 
 More ingestion settings (per-source timeout, retries, YouTube Shorts filtering) are under `jlearning.ingestion` in `backend/jlearning-infrastructure/src/main/resources/jlearning-infrastructure.yml`. The web app and the ingestion console both import that file.
 
@@ -81,15 +92,15 @@ One container serves both the portal and the API on port 8080 (see [docs/deploym
 
 ```bash
 docker build -t jlearning .
-docker run --rm -p 8080:8080 \
-  -e MONGODB_URI=mongodb://host.docker.internal:27017/jlearning \
+docker run --rm -p 8080:8080 --memory=2g \
+  -e MONGODB_URI='mongodb://host.docker.internal:27017/jlearning?directConnection=true' \
   -e JWT_SECRET="$(openssl rand -base64 48)" \
   -e SEED_ADMIN_EMAIL=admin@example.com -e SEED_ADMIN_PASSWORD='choose-a-password' \
   --add-host=host.docker.internal:host-gateway \
   jlearning
 ```
 
-Then open http://localhost:8080. Health probes are at `/actuator/health/liveness` and `/actuator/health/readiness` (readiness includes MongoDB). CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests, builds and scans the image, and on `main` pushes it to GitHub Container Registry as `ghcr.io/<owner>/<repo>:<git-sha>`.
+Then open http://localhost:8080. Give the container 2 GB: the embedding model needs about 300 MB outside the Java heap. Health probes are at `/actuator/health/liveness` and `/actuator/health/readiness` (readiness includes MongoDB). CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests, builds and scans the image, and on `main` pushes it to GitHub Container Registry as `ghcr.io/<owner>/<repo>:<git-sha>`.
 
 **Trying ingestion against a feed on your own machine:** feed fetching blocks private and loopback addresses (SSRF protection). For local testing only, start the API with `--jlearning.feed.fetch.allow-private-networks=true`.
 
@@ -100,7 +111,9 @@ cd backend && mvn test           # core use cases, domain rules, feed parsing, S
 cd jlearningPortal && npx ng test --watch=false
 ```
 
-## API (release slices 1 to 3)
+The tests that run the real embedding model are skipped unless `EMBEDDING_MODEL_DIR` points at it: `EMBEDDING_MODEL_DIR=~/.cache/jlearning/models/bge-small-en-v1.5 mvn test`.
+
+## API (release slices 1 to 4)
 
 Every operation is a `POST` of a named command or query, returning `{ success, data, errorType, messages, validationErrors }`. Learner operations take the user from the access token, never from the request body.
 
@@ -126,6 +139,9 @@ Every operation is a `POST` of a named command or query, returning `{ success, d
 | `/api/v1/admin/ingestion/trigger` | `TriggerIngestionCommand` (`sourceId` optional; 409 while a run is in progress) | ADMIN |
 | `/api/v1/admin/ingestion/runs` | `GetIngestionRunsQuery` | ADMIN |
 | `/api/v1/admin/ingestion/run-details` | `GetIngestionRunDetailsQuery` | ADMIN |
+| `/api/v1/admin/embeddings/status` | `GetEmbeddingStatusQuery` | ADMIN |
+| `/api/v1/admin/embeddings/populate` | `PopulateEmbeddingsCommand` (`scope` `PENDING`/`ALL`; 409 while a pass runs, 503 when embeddings are off) | ADMIN |
+| `/api/v1/admin/semantic-search/query` | `SemanticSearchQuery` (`query`, `limit` 1–50, optional `sourceId`, `includeHidden`; 503 when off or the index isn't ready) | ADMIN |
 
 ## Ingestion (release slice 2)
 
@@ -137,7 +153,7 @@ Every day at 02:00 UTC, and whenever an admin presses **Run now** or adds a sour
 4. Each source's health (last result, consecutive failures) and item count are updated. Three failures in a row mark it **unhealthy** on the Content sources page.
 5. The run's per-source counts and errors appear on the portal's **Ingestion** page.
 
-Embeddings (ING-05) come in slice 4. Until then, imported items are flagged `needsEmbedding`.
+Every run ends by embedding new and changed items (ING-05); see [Semantic search](#semantic-search-release-slice-4).
 
 ### Running ingestion from the command line
 
@@ -148,6 +164,7 @@ cd backend && mvn install -DskipTests
 java -jar jlearning-console/target/jlearning-ingest.jar                      # every active, ingestion-enabled source
 java -jar jlearning-console/target/jlearning-ingest.jar --source=<sourceId>  # one source
 java -jar jlearning-console/target/jlearning-ingest.jar status               # recent runs, and whether one is running
+java -jar jlearning-console/target/jlearning-ingest.jar embed [--all]        # create missing embeddings, then exit
 java -jar jlearning-console/target/jlearning-ingest.jar --help
 ```
 
@@ -161,6 +178,7 @@ It prints one line as each source starts and another when it finishes, with its 
 | `3` | Partially failed: some sources or items failed |
 | `4` | Another run holds the ingestion lock |
 | `5` | `--source` not found, inactive or paused |
+| `6` | `embed`: embeddings are turned off (`EMBEDDING_ENABLED`) |
 | `130` | Cancelled with Ctrl-C or SIGTERM |
 
 **Ctrl-C** finishes the current source, saves the run as failed ("Cancelled by operator after N of M sources.") and releases the lock, so the next run can start at once. A `kill -9` leaves the lock held until `lock-at-most-for` (2 h) runs out.
@@ -183,7 +201,33 @@ When an external schedule is in use, set `INGESTION_CRON=-` on the API so ingest
 Learners land on **Recent podcasts** after signing in, and can **Search**, keep **Bookmarks**, and open a podcast's **details page** to play it: an embedded YouTube player, an HTML5 audio or video player for feed enclosures, or just a link to the original page when there's nothing playable.
 
 - Every list uses the same row (title, source, date, media type, bookmark toggle, Explore details), 20 per page. Hidden items and items from inactive sources never appear, and a hidden or inactive podcast's details page is "not found".
-- Keyword search uses a MongoDB text index over title (weighted highest), tags, source name and description, so it works on the local `mongo:7` image as well as Atlas. Words are stemmed, so "testing" also finds "tests"; results are sorted by relevance, then newest first. Semantic search arrives with embeddings in slice 4.
+- Keyword search uses a MongoDB text index over title (weighted highest), tags, source name and description, so it works on the local `mongo:7` image as well as Atlas. Words are stemmed, so "testing" also finds "tests"; results are sorted by relevance, then newest first.
 - Each content item stores a copy of its source's name, type and active flag, so lists don't need a join. Saving a source (rename, deactivate, reactivate) updates its items straight away, and the API re-checks every item at startup, which also fills these fields in on items imported before slice 3.
 - Bookmarks are kept when an item is hidden or its source is deactivated, and reappear if it comes back.
 
+
+## Semantic search (release slice 4)
+
+Each content item gets an **embedding**: a 384-number vector made by the open-source model [`BAAI/bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5) from `title|description`. It runs inside the API (ONNX Runtime) and ships in the image, so no external AI service is involved. Design: [docs/semanticSearch.md](docs/semanticSearch.md).
+
+- Embeddings live in their own collection, `content_item_embeddings`, one per item per model, linked by `contentItemId`.
+- **Every ingestion run** ends by checking the items waiting for an embedding and embedding the ones that don't have a current one. An item that already has an embedding for the same model and the same text is never embedded again. The run detail page shows the counts; failures appear in the ingestion log as "Could not be embedded" and are retried next run. They never fail the run.
+- **Admin → Semantic search** shows how many items are embedded and waiting, lets an admin **Populate embeddings** in the background (waiting items, or check every item), and has a search box that lists the closest items with their similarity scores (0 to 1).
+- Search uses Atlas Vector Search; the API creates the `vx_content_item_embeddings` index at startup. On plain MongoDB, set `VECTOR_SEARCH_MODE=exact`.
+- Speed on one CPU core: about 6–7 podcast episodes a second (long descriptions), so a first backfill of 5,000 items takes about 12 minutes. Searches take tens of milliseconds.
+
+
+
+
+
+
+
+### setup env with semantic search...
+
+- run scripts/download-embedding-model.sh
+
+```
+EMBEDDING_ENABLED=true export EMBEDDING_MODEL_DIR="/home/codespace/.cache/jlearning/models/bge-small-en-v1.5"
+export VECTOR_SEARCH_MODE="EXACT"
+export EMBEDDING_MAX_ITEMS_PER_RUN=5000
+```

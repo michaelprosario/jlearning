@@ -1,5 +1,6 @@
 package com.jlearning.core.ingestion.domain;
 
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
 import com.jlearning.core.shared.Entity;
 
 import java.time.Instant;
@@ -26,11 +27,12 @@ public class IngestionRun extends Entity {
     private Instant finishedAt;
     private final List<SourceRunResult> sourceResults;
     private String failureReason;
+    private EmbeddingRunResult embedding;
 
     /** Rebuilds a run from stored state. Use {@link #start} for a new one. */
     public IngestionRun(UUID id, IngestionTrigger trigger, UUID triggeredBy, UUID scopeSourceId,
                         String scopeSourceName, RunStatus status, Instant startedAt, Instant finishedAt,
-                        List<SourceRunResult> sourceResults, String failureReason) {
+                        List<SourceRunResult> sourceResults, String failureReason, EmbeddingRunResult embedding) {
         super(id);
         this.trigger = Objects.requireNonNull(trigger, "trigger");
         this.triggeredBy = triggeredBy;
@@ -41,6 +43,7 @@ public class IngestionRun extends Entity {
         this.finishedAt = finishedAt;
         this.sourceResults = sourceResults == null ? new ArrayList<>() : new ArrayList<>(sourceResults);
         this.failureReason = failureReason;
+        this.embedding = embedding;
     }
 
     /**
@@ -50,12 +53,21 @@ public class IngestionRun extends Entity {
     public static IngestionRun start(UUID id, IngestionTrigger trigger, UUID triggeredBy, UUID scopeSourceId,
                                      String scopeSourceName, Instant now) {
         return new IngestionRun(id, trigger, triggeredBy, scopeSourceId, scopeSourceName, RunStatus.RUNNING,
-                now, null, List.of(), null);
+                now, null, List.of(), null, null);
     }
 
     public void addSourceResult(SourceRunResult result) {
         requireRunning();
         sourceResults.add(Objects.requireNonNull(result, "result"));
+    }
+
+    /**
+     * ING-05: what the run's embedding phase did. It never changes the run's status: an item that
+     * can't be embedded is still saved and shown, and is retried next run.
+     */
+    public void recordEmbedding(EmbeddingRunResult result) {
+        requireRunning();
+        embedding = Objects.requireNonNull(result, "result");
     }
 
     /**
@@ -95,7 +107,7 @@ public class IngestionRun extends Entity {
 
     public IngestionRunSummary summary() {
         return new IngestionRunSummary(getId(), trigger, triggeredBy, scopeSourceId, scopeSourceName, status,
-                startedAt, finishedAt, getTotals(), failureReason);
+                startedAt, finishedAt, getTotals(), failureReason, embedding);
     }
 
     private void requireRunning() {
@@ -138,5 +150,10 @@ public class IngestionRun extends Entity {
 
     public String getFailureReason() {
         return failureReason;
+    }
+
+    /** Null until the embedding phase has run, and for runs from before ING-05. */
+    public EmbeddingRunResult getEmbedding() {
+        return embedding;
     }
 }

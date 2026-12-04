@@ -284,10 +284,15 @@ Exit code 3 (partially failed)
 | `3` | Run `PARTIALLY_FAILED`: some sources or items failed | warn, check the ingestion log |
 | `4` | Lock busy: "Ingestion already running" (`ErrorType.CONFLICT`) | usually fine, another instance is running it |
 | `5` | `--source` not found, inactive or paused (`NOT_FOUND` / `INVALID`) | fix the script or the source |
+| `6` | `embed`: embeddings are turned off (`ErrorType.UNAVAILABLE`) | set `EMBEDDING_ENABLED` / `EMBEDDING_MODEL_DIR` |
 | `130` | Cancelled by Ctrl-C / SIGTERM (§8) | none if intended |
 
 `ExitCodes` is a pure function `(Result<IngestionRunView>) → int`, so it is trivially unit-tested.
 `IngestCommand` implements `ExitCodeGenerator`, and `main` passes the code to `System.exit`.
+
+### 7.1 Embeddings (slice 4)
+
+Every `ingest` pass ends with the embedding phase (docs/semanticSearch.md §6) and prints one line for it, e.g. `✔ Embeddings: 120 embedded, 4,310 already current, 0 failed (BAAI/bge-small-en-v1.5@5c38ec7, 41s)`. `embed [--all]` runs only that step, over the waiting items or (`--all`) every item, with a progress line per batch; it exits `0`, `3` (some items failed), `4` (another embedding pass holds the lock), `6` (embeddings off) or `130` (cancelled). Its counts are not recorded as an ingestion run.
 
 ## 8. Shutdown and cancellation
 

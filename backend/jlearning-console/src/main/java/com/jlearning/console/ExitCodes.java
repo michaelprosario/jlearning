@@ -13,6 +13,7 @@ public final class ExitCodes {
     public static final int PARTIALLY_FAILED = 3;
     public static final int ALREADY_RUNNING = 4;
     public static final int SOURCE_NOT_INGESTIBLE = 5;
+    public static final int EMBEDDINGS_DISABLED = 6;
     public static final int CANCELLED = 130;
 
     private ExitCodes() {
@@ -49,6 +50,7 @@ public final class ExitCodes {
             case PARTIALLY_FAILED -> "partially failed";
             case ALREADY_RUNNING -> "already running";
             case SOURCE_NOT_INGESTIBLE -> "source not found or not ingestible";
+            case EMBEDDINGS_DISABLED -> "embeddings turned off";
             case CANCELLED -> "cancelled";
             default -> "unknown";
         };

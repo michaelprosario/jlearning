@@ -1,6 +1,13 @@
 /** Mirrors the backend `ApiResult` envelope returned by every endpoint. */
 export type ErrorType =
-  'VALIDATION' | 'NOT_FOUND' | 'CONFLICT' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'LOCKED' | 'UNEXPECTED';
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'LOCKED'
+  | 'UNAVAILABLE'
+  | 'UNEXPECTED';
 
 export interface FieldError {
   readonly field: string;

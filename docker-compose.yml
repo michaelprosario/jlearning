@@ -6,15 +6,13 @@
 #
 # Test-only credentials below. Do not reuse them anywhere real.
 services:
+  # Atlas local: MongoDB with Atlas Vector Search, for semantic search (docs/semanticSearch.md §10.3).
+  # It ships its own healthcheck. It is a one-node replica set, so clients connect with directConnection=true.
   mongodb:
-    image: mongo:7
+    image: mongodb/mongodb-atlas-local:8
     volumes:
-      - jlearning-mongo-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - jlearning-atlas-data:/data/db
+      - jlearning-atlas-config:/data/configdb
 
   app:
     build:
@@ -26,7 +24,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      MONGODB_URI: mongodb://mongodb:27017/jlearning
+      MONGODB_URI: mongodb://mongodb:27017/jlearning?directConnection=true
       JWT_SECRET: compose-test-secret-change-me-0123456789abcdef
       SEED_ADMIN_USERNAME: admin
       SEED_ADMIN_EMAIL: admin@jlearning.local
@@ -51,7 +49,8 @@ services:
         condition: service_healthy
     entrypoint: ["java", "-jar", "/app/ingest.jar"]
     environment:
-      MONGODB_URI: mongodb://mongodb:27017/jlearning
+      MONGODB_URI: mongodb://mongodb:27017/jlearning?directConnection=true
 
 volumes:
-  jlearning-mongo-data:
+  jlearning-atlas-data:
+  jlearning-atlas-config:

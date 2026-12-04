@@ -32,5 +32,6 @@ class ResultResponsesTest {
             assertThat(ResultResponses.statusFor(type).isError()).isTrue();
         }
         assertThat(ResultResponses.statusFor(ErrorType.LOCKED)).isEqualTo(HttpStatus.LOCKED);
+        assertThat(ResultResponses.statusFor(ErrorType.UNAVAILABLE)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 }

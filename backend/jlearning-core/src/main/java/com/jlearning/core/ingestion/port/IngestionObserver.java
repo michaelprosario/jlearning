@@ -1,5 +1,7 @@
 package com.jlearning.core.ingestion.port;
 
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
+
 import com.jlearning.core.catalog.domain.ContentSource;
 import com.jlearning.core.ingestion.domain.IngestionLogEntry;
 import com.jlearning.core.ingestion.domain.IngestionRun;
@@ -41,6 +43,14 @@ public interface IngestionObserver {
 
     /** The log entries for one source, just before they are stored. */
     default void entriesProduced(List<IngestionLogEntry> entries) {
+    }
+
+    /** ING-05: the run's embedding phase is starting, with {@code pendingCount} items waiting. */
+    default void embeddingStarted(IngestionRun run, long pendingCount) {
+    }
+
+    /** ING-05: the run's embedding phase finished (or was skipped; see its {@code skippedReason}). */
+    default void embeddingFinished(IngestionRun run, EmbeddingRunResult result) {
     }
 
     /** Storing a source's log entries failed. Ingestion carries on regardless. */
@@ -105,6 +115,16 @@ public interface IngestionObserver {
         @Override
         public void entriesProduced(List<IngestionLogEntry> entries) {
             each(o -> o.entriesProduced(entries));
+        }
+
+        @Override
+        public void embeddingStarted(IngestionRun run, long pendingCount) {
+            each(o -> o.embeddingStarted(run, pendingCount));
+        }
+
+        @Override
+        public void embeddingFinished(IngestionRun run, EmbeddingRunResult result) {
+            each(o -> o.embeddingFinished(run, result));
         }
 
         @Override

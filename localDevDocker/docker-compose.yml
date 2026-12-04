@@ -1,12 +1,16 @@
 # Local MongoDB for development: docker compose -f localDevDocker/docker-compose.yml up -d
+# Atlas local adds Atlas Vector Search, used by semantic search (docs/semanticSearch.md §10.3). It is a
+# one-node replica set: connect with mongodb://localhost:27017/jlearning?directConnection=true (the default).
+# Its data lives in new volumes; data from the old mongo:7 volume (jlearning-mongo-data) is not carried over.
 services:
   mongodb:
-    image: mongo:7
+    image: mongodb/mongodb-atlas-local:8
     container_name: jlearning-mongo
     ports:
       - "27017:27017"
     volumes:
-      - jlearning-mongo-data:/data/db
+      - jlearning-atlas-data:/data/db
+      - jlearning-atlas-config:/data/configdb
 
   mongo-express:
     image: mongo-express:1.0.2              # web admin UI — dev convenience only
@@ -16,8 +20,9 @@ services:
     ports:
       - "8081:8081"
     environment:
-      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
+      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/?directConnection=true
       ME_CONFIG_BASICAUTH: "false"
 
 volumes:
-  jlearning-mongo-data:
+  jlearning-atlas-data:
+  jlearning-atlas-config:

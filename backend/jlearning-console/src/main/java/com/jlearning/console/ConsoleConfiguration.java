@@ -2,6 +2,10 @@ package com.jlearning.console;
 
 import com.jlearning.core.catalog.port.ContentItemRepository;
 import com.jlearning.core.catalog.port.ContentSourceRepository;
+import com.jlearning.core.embedding.port.ContentItemEmbeddingRepository;
+import com.jlearning.core.embedding.port.EmbeddingLock;
+import com.jlearning.core.embedding.port.EmbeddingProvider;
+import com.jlearning.core.embedding.usecase.ContentEmbedder;
 import com.jlearning.core.ingestion.port.ContentFeedProvider;
 import com.jlearning.core.ingestion.port.IngestionLock;
 import com.jlearning.core.ingestion.port.IngestionLogRepository;
@@ -76,10 +80,18 @@ public class ConsoleConfiguration {
     }
 
     @Bean
+    ContentEmbedder contentEmbedder(ContentItemRepository items, ContentItemEmbeddingRepository embeddings,
+                                    EmbeddingProvider provider, EmbeddingLock lock, IdGenerator ids, Clock clock,
+                                    ContentEmbedder.Settings settings) {
+        return new ContentEmbedder(items, embeddings, provider, lock, ids, clock, settings);
+    }
+
+    @Bean
     IngestionRunner ingestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
                                     SourceIngester ingester, IngestionObserver observer,
-                                    IngestionLogRepository ingestionLog, IdGenerator ids, Clock clock) {
-        return new IngestionRunner(sources, runs, lock, ingester, observer, ingestionLog, ids, clock);
+                                    IngestionLogRepository ingestionLog, ContentEmbedder embedder, IdGenerator ids,
+                                    Clock clock) {
+        return new IngestionRunner(sources, runs, lock, ingester, observer, ingestionLog, embedder, ids, clock);
     }
 
     @Bean
@@ -109,8 +121,13 @@ public class ConsoleConfiguration {
     }
 
     @Bean
-    ConsoleRunner consoleRunner(IngestCommand ingest, StatusCommand status, ConsolePrinter printer,
+    EmbedCommand embedCommand(ContentEmbedder embedder, GracefulShutdown shutdown, ConsolePrinter printer) {
+        return new EmbedCommand(embedder, shutdown, printer);
+    }
+
+    @Bean
+    ConsoleRunner consoleRunner(IngestCommand ingest, StatusCommand status, EmbedCommand embed, ConsolePrinter printer,
                                 @Value("${logging.file.name:" + DEFAULT_LOG_FILE + "}") String logFile) {
-        return new ConsoleRunner(ingest, status, printer, logFile);
+        return new ConsoleRunner(ingest, status, embed, printer, logFile);
     }
 }

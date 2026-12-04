@@ -146,3 +146,19 @@ As an admin, I should be able be able to run daily ingestion processes a simple 
 - make ingestion process runnable via terminal
 - in the ideal, we can schedule a daily script to run the ingestion process(short term)
 - console output should give admin situation awareness of current work
+
+
+===
+
+Think about this requirement.
+
+As an admin, I should be able to populate embedding records for content items so that I can search for data using semantic similarity
+- create way to link embedding with content item
+- use bge-small-en-v1.5 to embed content item 
+- create embedding based on title + '|' + description
+- if a content item has embedding, do not repeat the process
+- check for embedding for each content item during an ingestion process
+- make sure we can deploy this change.
+- as an admin, create a way to test semantic search
+
+Document tech plan in semanticSearch.md

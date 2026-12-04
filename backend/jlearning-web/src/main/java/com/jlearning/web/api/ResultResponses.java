@@ -27,6 +27,7 @@ public final class ResultResponses {
             case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case LOCKED -> HttpStatus.LOCKED;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             case UNEXPECTED -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }

@@ -68,6 +68,15 @@ public record IngestionLogEntry(UUID id, UUID runId, IngestionTrigger trigger, R
                 reason == null ? "Unknown error" : reason, at);
     }
 
+    /** An item failure outside a source's own ingestion, e.g. embedding (ING-05), where only the source's ID and name are at hand. */
+    public static IngestionLogEntry itemFailed(UUID id, RunContext run, UUID sourceId, String sourceName, UUID itemId,
+                                               String externalId, String title, FailureStage stage, String reason,
+                                               Instant at) {
+        return new IngestionLogEntry(id, run.runId(), run.trigger(), run.runScope(), sourceId, sourceName, itemId,
+                externalId, title, IngestionLogOutcome.ITEM_FAILED, stage, reason == null ? "Unknown error" : reason,
+                at);
+    }
+
     public static IngestionLogEntry sourceFailed(UUID id, RunContext run, ContentSource source, FailureStage stage,
                                                  String reason, Instant at) {
         return of(id, run, source, null, null, null, IngestionLogOutcome.SOURCE_FAILED, stage,

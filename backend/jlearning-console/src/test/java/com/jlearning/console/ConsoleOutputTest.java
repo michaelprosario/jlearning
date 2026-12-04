@@ -142,7 +142,7 @@ class ConsoleOutputTest {
         results.add(SourceRunResult.failed(UUID.randomUUID(), "Inside Java", "HTTP 503", 1000));
         IngestionRunView view = new IngestionRunView(run.getId(), IngestionTrigger.SCHEDULED, null, null, null,
                 RunStatus.PARTIALLY_FAILED, NOW, NOW.plusSeconds(156),
-                com.jlearning.core.ingestion.domain.RunTotals.of(results), null, results, true);
+                com.jlearning.core.ingestion.domain.RunTotals.of(results), null, results, true, null);
         IngestCommand command = new IngestCommand(null, null, observer(plain, Output.NORMAL), null, plain,
                 new IngestCommand.ConsoleSettings("mongodb://admin:secret@db.example.net/jlearning", "ingest.log"));
 

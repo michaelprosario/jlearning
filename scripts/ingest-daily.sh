@@ -11,7 +11,7 @@
 #   JAVA             java binary                     (default java)
 #
 # Exit code is the console's: 0 ok, 1 failed, 2 usage, 3 partially failed, 4 already running,
-# 5 source not ingestible, 130 cancelled.
+# 5 source not ingestible, 6 embeddings turned off, 130 cancelled.
 set -euo pipefail
 
 : "${MONGODB_URI:?MONGODB_URI must be set}"

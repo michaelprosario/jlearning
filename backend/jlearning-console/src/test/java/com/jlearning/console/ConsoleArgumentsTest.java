@@ -43,6 +43,25 @@ class ConsoleArgumentsTest {
     }
 
     @Test
+    void embedChecksPendingItemsOrEveryItem() {
+        ConsoleArguments pending = ConsoleArguments.parse("embed");
+        assertThat(pending.command()).isEqualTo(Command.EMBED);
+        assertThat(pending.all()).isFalse();
+
+        ConsoleArguments all = ConsoleArguments.parse("embed", "--all", "--quiet");
+        assertThat(all.all()).isTrue();
+        assertThat(all.output()).isEqualTo(Output.QUIET);
+    }
+
+    @Test
+    void allOnlyGoesWithEmbedAndEmbedTakesNoSource() {
+        assertThatThrownBy(() -> ConsoleArguments.parse("ingest", "--all"))
+                .isInstanceOf(ConsoleArguments.UsageException.class).hasMessageContaining("--all");
+        assertThatThrownBy(() -> ConsoleArguments.parse("embed", "--source=" + UUID.randomUUID()))
+                .isInstanceOf(ConsoleArguments.UsageException.class).hasMessageContaining("embed");
+    }
+
+    @Test
     void helpWinsOverEverythingElse() {
         assertThat(ConsoleArguments.parse("status", "--help").command()).isEqualTo(Command.HELP);
         assertThat(ConsoleArguments.parse("help").command()).isEqualTo(Command.HELP);
