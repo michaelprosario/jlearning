@@ -2,6 +2,8 @@ package com.jlearning.infrastructure.persistence;
 
 import com.jlearning.core.ingestion.domain.RunStatus;
 import com.jlearning.infrastructure.ingestion.IngestionProperties;
+import com.jlearning.infrastructure.persistence.embedding.ContentItemEmbeddingDocument;
+import com.jlearning.infrastructure.persistence.embedding.MongoContentItemEmbeddingRepository;
 import com.jlearning.infrastructure.persistence.ingestionlog.IngestionLogEntryDocument;
 import com.jlearning.infrastructure.persistence.ingestionlog.MongoIngestionLogRepository;
 import com.jlearning.infrastructure.persistence.bookmark.BookmarkDocument;
@@ -82,6 +84,10 @@ public class MongoIndexInitializer implements InitializingBean {
                 .onField("descriptionText", 1F)
                 .withDefaultLanguage("english")
                 .build());
+
+        // ING-05: one embedding per item per model; the Atlas vector index is created by VectorSearchIndexInitializer.
+        mongo.indexOps(ContentItemEmbeddingDocument.class).ensureIndex(new Index("contentItemId", Sort.Direction.ASC)
+                .on("model", Sort.Direction.ASC).unique().named(MongoContentItemEmbeddingRepository.ITEM_MODEL_INDEX));
 
         IndexOperations bookmarks = mongo.indexOps(BookmarkDocument.class);
         bookmarks.ensureIndex(new Index("userId", Sort.Direction.ASC).on("contentItemId", Sort.Direction.ASC)

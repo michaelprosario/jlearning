@@ -16,7 +16,7 @@ It follows the Clean Architecture rules in `claude.md`. Domain types are plain J
 | R3 | IDs are created in the domain, not by the database. | A core `IdGenerator` port produces the UUID when the entity is created, so the ID is known before saving. That makes commands idempotent and easy to unit test. The Infrastructure implementation uses time-ordered **UUIDv7**, which keeps index inserts sequential. UUIDv4 works too. |
 | R4 | In MongoDB, `Id` is stored in the document's `_id` field. | MongoDB requires every document's primary key to be `_id`, and generates an ObjectId there if it's missing. The persistence mapping (`@Id` on `Id`) writes the GUID into `_id`, so there's exactly one key and it's a GUID. UUIDs are stored as BSON binary subtype 4, with `spring.data.mongodb.uuid-representation=standard`. |
 
-Value objects such as `Playback`, `Embedding` and `SourceRunResult` are not entities, so they have no `Id`. `externalId` is the feed's own identifier for an item. It's a lookup key for de-duplication, not the item's identity.
+Value objects such as `Playback`, `EmbeddingRunResult` and `SourceRunResult` are not entities, so they have no `Id`. `externalId` is the feed's own identifier for an item. It's a lookup key for de-duplication, not the item's identity.
 
 ---
 
@@ -27,7 +27,8 @@ Value objects such as `Playback`, `Embedding` and `SourceRunResult` are not enti
 | **User** | Credentials, roles, lockout state | Bookmark, Subscription, PasswordResetToken | LRN-01, LRN-02, LRN-13, NFR-07 |
 | **PasswordResetToken** | Token hash, expiry | — | LRN-13 |
 | **ContentSource** | Feed locator, ingestion settings, ingestion health | ContentItem, Subscription, IngestionRun | ADM-01, LRN-10 |
-| **ContentItem** | Playback info, tags, overrides, embedding | Bookmark | LRN-03/04/08/09, ADM-02, ING-02 to ING-05 |
+| **ContentItem** | Playback info, tags, overrides, the `needsEmbedding` flag | Bookmark, ContentItemEmbedding | LRN-03/04/08/09, ADM-02, ING-02 to ING-05 |
+| **ContentItemEmbedding** | One vector per item per model | — | ING-05, ADM-06 (see `docs/semanticSearch.md`) |
 | **Bookmark** | User–item link | — | LRN-06, LRN-07 |
 | **Subscription** | User–source link | — | LRN-11, LRN-12 |
 | **IngestionRun** | Per-source results | IngestionLogEntry | ING-01, ADM-03 |
@@ -126,7 +127,6 @@ classDiagram
         +ItemVisibility visibility
         +Set~OverridableField~ adminOverrides
         +String contentHash
-        +Embedding embedding
         +bool needsEmbedding
         +Instant firstIngestedAt
         +Instant lastIngestedAt
@@ -134,8 +134,19 @@ classDiagram
         +adminEdit(tags)
         +hide()
         +unhide()
-        +attachEmbedding(Embedding)
-        +textForEmbedding(String sourceName) String
+    }
+    class ContentItemEmbedding {
+        <<AggregateRoot>>
+        +UUID Id
+        +UUID contentItemId
+        +UUID sourceId
+        +String model
+        +int dimensions
+        +String textHash
+        +float[] vector
+        +Instant embeddedAt
+        +create(ContentItem, EmbeddingText, model, vector)$
+        +isCurrentFor(EmbeddingText, model) bool
     }
 
     %% ───────────── Learner activity ─────────────
@@ -169,8 +180,9 @@ classDiagram
         +RunTotals totals
         +List~SourceRunResult~ sourceResults
         +String failureReason
-        +String embeddingModel
+        +EmbeddingRunResult embedding
         +addSourceResult(SourceRunResult)
+        +recordEmbedding(EmbeddingRunResult)
         +complete(Instant now)
         +abort(String reason, Instant now)
     }
@@ -190,13 +202,20 @@ classDiagram
         +String mimeType
         +long lengthBytes
     }
-    class Embedding {
+    class EmbeddingText {
         <<ValueObject>>
-        +float[] vector
+        +String text "title + '|' + descriptionText"
+        +String hash
+    }
+    class EmbeddingRunResult {
+        <<ValueObject>>
         +String model
-        +String modelVersion
-        +int dimensions
-        +Instant embeddedAt
+        +int checked
+        +int embedded
+        +int alreadyEmbedded
+        +int failed
+        +long durationMs
+        +EmbeddingSkipReason skippedReason
     }
     class IngestionHealth {
         <<ValueObject>>
@@ -221,8 +240,6 @@ classDiagram
         +int updated
         +int skipped
         +int failed
-        +int embedded
-        +int embeddingFailures
         +List~String~ errors
         +long durationMs
     }
@@ -325,7 +342,8 @@ classDiagram
     ContentSource *-- IngestionHealth
     ContentSource *-- HttpCacheHints
     ContentItem *-- Playback
-    ContentItem *-- Embedding
+    ContentItem "1" <-- "0..*" ContentItemEmbedding : contentItemId
+    IngestionRun *-- EmbeddingRunResult
     IngestionRun *-- RunTotals
     IngestionRun *-- "0..*" SourceRunResult
     FeedEntry *-- Playback
@@ -344,8 +362,10 @@ classDiagram
 | `ContentItem` | `applyFeedEntry` compares `contentHash` (a hash of title, description, date and playback). If nothing changed, it returns `SKIPPED`. If something changed, it updates the fields that aren't in `adminOverrides` and sets `needsEmbedding = true`. | ING-04 |
 | `ContentItem` | Re-ingestion never changes `visibility`. Hidden items stay hidden. | ADM-02, ING-04 |
 | `ContentItem` | `mediaType` comes from `playback`: a YouTube embed is `VIDEO`; an enclosure with an `audio/*` or `video/*` MIME type is `AUDIO` or `VIDEO`; anything else is `NONE` (link only). | ING-03, LRN-08 |
-| `ContentItem` | `textForEmbedding` joins title, source name, tags, and the description with HTML stripped. | ING-05 |
-| `ContentItem` | The item needs re-embedding when `embedding == null`, when `needsEmbedding` is set, or when `embedding.model` differs from the configured model. | ING-05 |
+| `EmbeddingText` | The embedded text is `title + "\|" + descriptionText` (description with HTML stripped), both trimmed. | ING-05 |
+| `ContentItemEmbedding` | An item is **not embedded again** while it has an embedding for the configured model made from the same text (`textHash`). A changed title or description, or a new model, gets a new embedding; changes to other fields don't. | ING-05, ADM-06 |
+| `ContentItem` | `needsEmbedding` is the embedding backlog. It's set on add, on change and on admin tag edits, and cleared (only if `contentHash` is unchanged) after the embedding is stored. | ING-05 |
+| `IngestionRun` | The embedding phase's result is recorded on the run but never changes its status. | ING-05 |
 | `IngestionRun` | `complete()` sets the status to `SUCCEEDED` if every source succeeded or was not modified, `FAILED` if every source failed, and `PARTIALLY_FAILED` otherwise. | ING-01 |
 | `IngestionRun` | When a run takes the ingestion lock, any run still marked `RUNNING` came from a process that stopped, so it is closed as `FAILED` with an "interrupted" reason. | ING-01, ADM-03 |
 
@@ -389,14 +409,25 @@ classDiagram
     }
     class EmbeddingProvider {
         <<interface>>
-        +modelName() String
+        +isEnabled() bool
+        +model() String
         +dimensions() int
-        +embed(List~String~ texts) List~float[]~
+        +embedDocuments(List~String~ texts) List~float[]~
+        +embedQuery(String query) float[]
     }
-    class ContentSearchProvider {
+    class ContentItemEmbeddingRepository {
         <<interface>>
-        +keywordSearch(SearchPodcastsQuery) Page~ContentItem~
-        +vectorSearch(float[] vector, int limit, filters) List~ContentItem~
+        +findByContentItemIds(ids, model) Map
+        +upsert(ContentItemEmbedding)
+        +countByModel(model) long
+    }
+    class VectorSearch {
+        <<interface>>
+        +nearest(float[] vector, model, limit, VectorFilter) List~VectorMatch~
+        +indexStatus() VectorIndexStatus
+    }
+    class EmbeddingLock {
+        <<interface>>
     }
     class PasswordHasher {
         <<interface>>
@@ -422,8 +453,11 @@ classDiagram
     ContentFeedProvider <|.. YouTubeFeedProvider : infra
     ContentFeedProvider <|.. RssFeedProvider : infra
     ContentFeedProvider <|.. AtomFeedProvider : infra
-    EmbeddingProvider <|.. TransformersOnnxEmbeddingProvider : infra (default all-MiniLM-L6-v2)
-    EmbeddingProvider <|.. OllamaEmbeddingProvider : infra (alternative)
+    EmbeddingProvider <|.. OnnxBgeEmbeddingProvider : infra (bge-small-en-v1.5, in-process)
+    ContentItemEmbeddingRepository <|.. MongoContentItemEmbeddingRepository : infra
+    VectorSearch <|.. AtlasVectorSearch : infra (default)
+    VectorSearch <|.. ExactVectorSearch : infra (plain MongoDB)
+    EmbeddingLock <|.. ShedLockEmbeddingLock : infra
     IngestionLock <|.. ShedLockIngestionLock : infra
 ```
 
@@ -505,14 +539,23 @@ erDiagram
         string visibility "VISIBLE, HIDDEN"
         array adminOverrides "TAGS"
         string contentHash "change detection"
-        array embedding "384 floats with default model"
-        object embeddingMeta "model, modelVersion, dimensions, embeddedAt"
-        bool needsEmbedding
+        bool needsEmbedding "embedding backlog"
         long bookmarkCount "denormalized, optional"
         date firstIngestedAt
         date lastIngestedAt
         date updatedAt
         long version
+    }
+
+    content_item_embeddings {
+        uuid Id PK "stored in _id"
+        uuid contentItemId FK "content_items.Id"
+        uuid sourceId FK "vector filter field"
+        string model "e.g. BAAI/bge-small-en-v1.5@5c38ec7; vector filter field"
+        int dimensions "384"
+        string textHash "SHA-256 of title|description"
+        array vector "384 doubles, L2-normalised"
+        date embeddedAt
     }
 
     bookmarks {
@@ -541,7 +584,7 @@ erDiagram
         object totals "sourcesProcessed, sourcesFailed, added, updated, skipped, failed"
         array sourceResults "embedded SourceRunResult list"
         string failureReason "set when the run stopped early"
-        string embeddingModel
+        object embedding "EmbeddingRunResult of the embedding phase"
     }
 
     ingestion_log_entries {
@@ -555,7 +598,7 @@ erDiagram
         string externalId "null when the feed gave none"
         string itemTitle
         string outcome "ADDED, UPDATED, ITEM_FAILED, SOURCE_FAILED"
-        string failureStage "FETCH, PARSE, SAVE, SAVE_CONFLICT, UNEXPECTED; failures only"
+        string failureStage "FETCH, PARSE, SAVE, SAVE_CONFLICT, EMBED, UNEXPECTED; failures only"
         string reason "failures only, one line, at most 500 characters"
         date occurredAt "TTL field"
     }
@@ -586,7 +629,8 @@ erDiagram
 | `content_items` | `{ sourceId: 1, contentDate: -1 }` | compound | Source podcast list, subscribed-only filter (LRN-10, LRN-04) |
 | `content_items` | `{ needsEmbedding: 1 }` | partial (`needsEmbedding: true`) | Embedding backlog (ING-05) |
 | `content_items` | Text index `ix_content_items_text` on `title` (weight 10), `tags` (5), `sourceName` (3), `descriptionText` (1) | text | Keyword search (LRN-03). Used instead of Atlas Search so it also runs on plain MongoDB (decision D8) |
-| `content_items` | **Atlas Vector Search** on `embedding` (`numDimensions: 384`, `similarity: cosine`), with filter fields `sourceActive`, `visibility`, `mediaType`, `sourceId` | vector | Similar content (LRN-09), semantic search (LRN-03) |
+| `content_item_embeddings` | `ux_content_item_embeddings_item_model` on `{ contentItemId: 1, model: 1 }` | **unique** | One embedding per item per model (ING-05) |
+| `content_item_embeddings` | **Atlas Vector Search** `vx_content_item_embeddings` on `vector` (`numDimensions: 384`, `similarity: cosine`), with filter fields `model`, `sourceId`. Created at startup in `atlas` search mode. | vector | Semantic search (ADM-06, later LRN-03 and LRN-09). Visibility and source status are checked by joining back to `content_items`. |
 | `bookmarks` | `{ userId: 1, contentItemId: 1 }` | **unique** | Idempotent bookmark, "is bookmarked?" lookups (LRN-06) |
 | `bookmarks` | `{ userId: 1, createdAt: -1 }` | compound | My bookmarks, newest first (LRN-07) |
 | `subscriptions` | `{ userId: 1, sourceId: 1 }` | **unique** | Idempotent subscribe (LRN-11) |
@@ -605,7 +649,7 @@ erDiagram
 | # | Decision | Why |
 | :--- | :--- | :--- |
 | DM-1 | Bookmarks and subscriptions are separate collections, not arrays inside `users`. | Unbounded arrays make documents grow without limit, and toggles become race-prone. Separate collections with unique compound indexes make the commands idempotent upserts. |
-| DM-2 | The embedding vector is stored **in `content_items`**, not in a separate collection. | Atlas Vector Search indexes a field in the same collection and can pre-filter on other fields in that document (`sourceActive`, `visibility`). A 384-float vector is about 1.5 KB per item, which is acceptable. |
+| DM-2 | Embeddings are stored in **their own collection**, `content_item_embeddings`, linked by `contentItemId` (changed from the first design, which kept the vector inside `content_items`). | Item documents, read by every list and search, stay about 3 KB smaller. Writing an embedding never touches the item's `version`, so it can't conflict with edits. Keying by `(contentItemId, model)` lets a new model's vectors sit beside the old ones. Search pre-filters on `model`/`sourceId` and joins back to `content_items` for visibility, so nothing about visibility is copied. See `docs/semanticSearch.md` §4.1. |
 | DM-3 | `sourceName`, `sourceType` and `sourceActive` are copied onto `content_items` (denormalized). | Every list view needs the source name and must leave out inactive sources. Copying them avoids a `$lookup` on every list query. Renaming, deactivating or reactivating a source runs one `updateMany` on that source's items. |
 | DM-4 | `contentHash` is used for change detection. | ING-04 needs a cheap check for "did this entry change?" so a re-run reports zero updates. |
 | DM-5 | `adminOverrides` lists the fields an admin has edited. | Ingestion skips those fields, so admin edits survive re-ingestion (ADM-02). |
@@ -613,7 +657,7 @@ erDiagram
 | DM-7 | Expired password reset tokens are removed by a TTL index. | Cleanup happens automatically and no extra job is needed. |
 | DM-8 | Items are never hard-deleted; `visibility` and the source `status` act as soft deletes. | Keeps bookmarks valid and follows the "items that drop out of a feed are kept" rule (ING-04). |
 | DM-9 | `version` fields on the mutable aggregates, for optimistic locking with Spring Data `@Version`. | Prevents an admin edit and an ingestion update to the same item from overwriting each other. |
-| DM-10 | Vector dimensions depend on the configured model. | Changing the model means rebuilding the vector index and running `ReembedContentItemsCommand`. `embeddingMeta.model` shows which items are stale. |
+| DM-10 | Vector dimensions depend on the configured model. | Changing the model (or its revision, which is part of `model`) means dropping the vector index (recreated at startup; startup fails on a dimension mismatch) and running **Populate embeddings → Every item** or `ingest embed --all`. |
 | DM-11 | GUIDs (UUIDv7) are used for all entity IDs, generated in the domain (rules R1 to R4). | IDs don't depend on the database. They can be created before saving, which makes retried commands idempotent. Time-ordered UUIDv7 avoids the random index writes of UUIDv4. |
 | DM-12 | The ingestion log (ADM-05) is its own collection, `ingestion_log_entries`, not embedded in `ingestion_runs`, and expires through a TTL index. | Unlike source results, item entries are unbounded (a back-catalogue import can add thousands), so they are paged and indexed on their own. Only added, updated and failed items are logged; unchanged items stay as counts on the run. Changing the retention updates the index with `collMod` at startup. See `docs/contentIngestionLogging.md`. |
 
@@ -663,8 +707,6 @@ UUIDs are shown as strings for readability. In MongoDB they're stored as BSON bi
   "visibility": "VISIBLE",
   "adminOverrides": [],
   "contentHash": "sha256:9f2c...",
-  "embedding": [0.0123, -0.0456, "… 384 values …"],
-  "embeddingMeta": { "model": "sentence-transformers/all-MiniLM-L6-v2", "modelVersion": "1", "dimensions": 384, "embeddedAt": "2026-11-21T02:03:44Z" },
   "needsEmbedding": false,
   "firstIngestedAt": "2026-11-21T02:03:40Z",
   "lastIngestedAt": "2026-11-27T02:01:05Z",
@@ -684,10 +726,10 @@ UUIDs are shown as strings for readability. In MongoDB they're stored as BSON bi
   "finishedAt": "2026-11-27T02:04:31Z",
   "totals": { "sourcesProcessed": 3, "sourcesFailed": 1, "added": 2, "updated": 0, "skipped": 13, "failed": 0 },
   "sourceResults": [
-    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1a01", "sourceName": "Java Talks", "status": "SUCCEEDED", "added": 2, "updated": 0, "skipped": 13, "failed": 0, "embedded": 2, "embeddingFailures": 0, "errors": [], "durationMs": 2140 },
-    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1c03", "sourceName": "Software Engineering Radio", "status": "NOT_MODIFIED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": [], "durationMs": 180 },
-    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1d09", "sourceName": "Broken Feed", "status": "FAILED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "embedded": 0, "embeddingFailures": 0, "errors": ["HTTP 404 fetching feed"], "durationMs": 950 }
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1a01", "sourceName": "Java Talks", "status": "SUCCEEDED", "added": 2, "updated": 0, "skipped": 13, "failed": 0, "errors": [], "durationMs": 2140 },
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1c03", "sourceName": "Software Engineering Radio", "status": "NOT_MODIFIED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "errors": [], "durationMs": 180 },
+    { "sourceId": "0193a1c2-7e4b-7c10-9a1e-3f2b8d6c1d09", "sourceName": "Broken Feed", "status": "FAILED", "added": 0, "updated": 0, "skipped": 0, "failed": 0, "errors": ["HTTP 404 fetching feed"], "durationMs": 950 }
   ],
-  "embeddingModel": "sentence-transformers/all-MiniLM-L6-v2"
+  "embedding": { "model": "BAAI/bge-small-en-v1.5@5c38ec7", "checked": 2, "embedded": 2, "alreadyEmbedded": 0, "failed": 0, "durationMs": 310, "skippedReason": null }
 }
 ```

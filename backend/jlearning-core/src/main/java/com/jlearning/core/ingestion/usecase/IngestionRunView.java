@@ -1,5 +1,7 @@
 package com.jlearning.core.ingestion.usecase;
 
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
+
 import com.jlearning.core.ingestion.domain.IngestionRun;
 import com.jlearning.core.ingestion.domain.IngestionTrigger;
 import com.jlearning.core.ingestion.domain.RunStatus;
@@ -17,7 +19,7 @@ import java.util.UUID;
 public record IngestionRunView(UUID id, IngestionTrigger trigger, UUID triggeredBy, UUID scopeSourceId,
                                String scopeSourceName, RunStatus status, Instant startedAt, Instant finishedAt,
                                RunTotals totals, String failureReason, List<SourceRunResult> sourceResults,
-                               boolean itemLogAvailable) {
+                               boolean itemLogAvailable, EmbeddingRunResult embedding) {
 
     public static IngestionRunView from(IngestionRun run) {
         return from(run, true);
@@ -26,6 +28,7 @@ public record IngestionRunView(UUID id, IngestionTrigger trigger, UUID triggered
     public static IngestionRunView from(IngestionRun run, boolean itemLogAvailable) {
         return new IngestionRunView(run.getId(), run.getTrigger(), run.getTriggeredBy(), run.getScopeSourceId(),
                 run.getScopeSourceName(), run.getStatus(), run.getStartedAt(), run.getFinishedAt(),
-                run.getTotals(), run.getFailureReason(), run.getSourceResults(), itemLogAvailable);
+                run.getTotals(), run.getFailureReason(), run.getSourceResults(), itemLogAvailable,
+                run.getEmbedding());
     }
 }

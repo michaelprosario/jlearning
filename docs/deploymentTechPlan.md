@@ -1,6 +1,6 @@
 # jLearning: single-container deployment (technical plan)
 
-**Area:** DevOps · **Status:** Implemented, except choosing a host (§11 step 7). Decisions from review: Swagger off in production; when embeddings arrive, bake the model into the image (see §10).
+**Area:** DevOps · **Status:** Implemented, except choosing a host (§11 step 7). Decisions from review: Swagger off in production; the embedding model is baked into the image (§10, done in slice 4: docs/semanticSearch.md §10).
 
 ## 1. Summary
 
@@ -51,9 +51,10 @@ A multi-stage `Dockerfile` at the repo root. The build context is the root, so b
 
 | Stage | Base image | Does |
 | :--- | :--- | :--- |
+| `model` | `alpine:3` | Downloads bge-small-en-v1.5 (`model.onnx`, `tokenizer.json`) at a pinned revision and checks both SHA-256 sums. Cached until the pinned values change. |
 | `portal` | `node:24-alpine` (in Angular 22's supported Node range, and the version used locally) | `npm ci`, then `npx ng build` (production is the default configuration). Output: `dist/jlearningPortal/browser/` |
 | `api` | `maven:3.9-eclipse-temurin-21` | `mvn -B -DskipTests package` (tests run in CI before the image is built, see §7). Output: `jlearning-web/target/jlearning-web-*.jar` |
-| `runtime` | `eclipse-temurin:21-jre-alpine` (or `-jammy`) | Copies the jar and the portal files, creates a non-root user, sets JVM flags, exposes 8080 |
+| `runtime` | `eclipse-temurin:21-jre-jammy` (glibc, for ONNX Runtime) | Copies the jars, the portal files and the model, creates a non-root user, sets JVM flags and `EMBEDDING_ENABLED=true`, exposes 8080 |
 
 See [Dockerfile](../Dockerfile). Pom files are copied before the sources, so Maven dependency downloads stay cached until a pom changes, and npm and Maven use BuildKit cache mounts.
 
@@ -136,7 +137,9 @@ The image holds no secrets and no per-environment values. The platform injects t
 - **Health probes:** liveness `GET /actuator/health/liveness`, readiness `GET /actuator/health/readiness` (readiness includes MongoDB). Both are already permitted in security. Use the platform's probes rather than a Dockerfile `HEALTHCHECK`, since the JRE image has no `curl`.
 - **Startup:** the app builds Mongo indexes ([MongoIndexInitializer](../backend/jlearning-infrastructure/src/main/java/com/jlearning/infrastructure/persistence/MongoIndexInitializer.java)) and re-checks content items' copied source fields at startup. On a large catalogue that may take a while, so give the startup probe a generous timeout (e.g. 120 s).
 - **Shutdown:** graceful, on SIGTERM. If ingestion is running, the ShedLock lock is released when the run ends, or expires after `lock-at-most-for` (2 h) if the container is killed. Platforms should allow ~30 s for graceful shutdown.
-- **Memory:** start with 1 GB for the container. `MaxRAMPercentage=75` sizes the heap from the container limit. Revisit when embeddings arrive (§10).
+- **Memory:** 2 GB for the container. `MaxRAMPercentage=60` sizes the heap from the container limit and leaves room for the embedding model, which ONNX Runtime keeps outside the heap (about 300 MB).
+- **CPU:** the embedding model uses half the CPUs by default (`EMBEDDING_THREADS`). One core embeds about 6–7 podcast episodes a second, so the first backfill of an existing catalogue takes minutes; later runs only embed new and changed items.
+- **MongoDB:** Atlas with Vector Search (any tier, including M0/Flex). The app creates the `vx_content_item_embeddings` search index at startup. On plain MongoDB set `VECTOR_SEARCH_MODE=exact`.
 - **Outbound network:** ingestion and feed validation fetch public RSS and YouTube URLs, so the container needs unrestricted outbound HTTPS. SSRF protection stays on (`allow-private-networks: false`). MongoDB Atlas needs either the platform's static egress IPs on its access list or private networking/peering.
 - **Logs:** Logback to stdout as today. Optionally switch to JSON (Spring Boot 3.4+ `logging.structured.format.console=ecs`) so the platform's log search can filter by field.
 
@@ -176,7 +179,7 @@ Azure Container Apps, Cloud Run, App Runner, Fly.io and Render all meet these. P
 
 | # | Topic | Notes |
 | :--- | :--- | :--- |
-| 1 | **Embeddings (slice 4)** | **Decided: bake the model into the image.** `bge-small-en-v1.5` running in-process (Spring AI's ONNX transformers) adds ~130 MB of model plus native libraries, needs a glibc runtime base (`eclipse-temurin:21-jre-jammy`, not Alpine), and needs more memory (~2 GB). Add a Dockerfile stage that downloads the model at build time, pinned by checksum, so containers start without network access to a model hub. |
+| 1 | **Embeddings (slice 4)** | **Done.** `bge-small-en-v1.5` runs in-process (ONNX Runtime with an own CLS-pooling adapter, not Spring AI's mean-pooling one), adds ~130 MB of model plus native libraries, uses the glibc `eclipse-temurin:21-jre-jammy` base and 2 GB of memory. The `model` stage downloads it at build time, pinned by revision and SHA-256, so containers never reach a model hub. See [semanticSearch.md](semanticSearch.md) §10. |
 | 2 | **Swagger in production** | **Decided: off by default** (`API_DOCS_ENABLED=true` turns it on). |
 | 3 | **Seed admin password** | It sits in the environment until removed. Alternative: a one-off `docker run ... --jlearning.seed-admin.only=true` job. |
 

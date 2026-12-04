@@ -6,6 +6,7 @@ import { IngestionApi } from './ingestion.api';
 import { POLL_INTERVAL_MS } from './ingestion-runs-page';
 import { IngestionLogTable } from './ingestion-log-table';
 import {
+  EMBEDDING_SKIP_LABELS,
   FAILURE_OUTCOMES,
   IngestionLogEntry,
   IngestionRun,
@@ -29,6 +30,7 @@ export class IngestionRunPage implements OnInit {
   readonly id = input.required<string>();
 
   protected readonly triggerLabels = TRIGGER_LABELS;
+  protected readonly embeddingSkipLabels = EMBEDDING_SKIP_LABELS;
   protected readonly run = signal<IngestionRun | null>(null);
   protected readonly error = signal<string | null>(null);
 

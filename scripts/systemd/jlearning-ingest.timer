@@ -1,0 +1,11 @@
+[Unit]
+Description=Run jLearning content ingestion daily
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+# Catch up after the host was off at the scheduled time.
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

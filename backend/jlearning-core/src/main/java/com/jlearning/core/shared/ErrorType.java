@@ -8,5 +8,7 @@ public enum ErrorType {
     UNAUTHORIZED,
     FORBIDDEN,
     LOCKED,
+    /** A feature the request needs is turned off or not ready yet (e.g. embeddings). */
+    UNAVAILABLE,
     UNEXPECTED
 }

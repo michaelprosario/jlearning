@@ -28,6 +28,14 @@ import com.jlearning.core.ingestion.usecase.IngestionRunner;
 import com.jlearning.core.ingestion.usecase.SearchIngestionLogHandler;
 import com.jlearning.core.ingestion.usecase.SourceIngester;
 import com.jlearning.core.ingestion.usecase.TriggerIngestionHandler;
+import com.jlearning.core.embedding.port.ContentItemEmbeddingRepository;
+import com.jlearning.core.embedding.port.EmbeddingLock;
+import com.jlearning.core.embedding.port.EmbeddingProvider;
+import com.jlearning.core.embedding.port.VectorSearch;
+import com.jlearning.core.embedding.usecase.ContentEmbedder;
+import com.jlearning.core.embedding.usecase.GetEmbeddingStatusHandler;
+import com.jlearning.core.embedding.usecase.PopulateEmbeddingsHandler;
+import com.jlearning.core.embedding.usecase.SemanticSearchHandler;
 import com.jlearning.core.identity.port.PasswordHasher;
 import com.jlearning.core.identity.port.TokenIssuer;
 import com.jlearning.core.identity.port.UserRepository;
@@ -144,8 +152,9 @@ public class UseCaseConfiguration {
     @Bean
     IngestionRunner ingestionRunner(ContentSourceRepository sources, IngestionRunRepository runs, IngestionLock lock,
                                     SourceIngester ingester, IngestionObserver observer,
-                                    IngestionLogRepository ingestionLog, IdGenerator ids, Clock clock) {
-        return new IngestionRunner(sources, runs, lock, ingester, observer, ingestionLog, ids, clock);
+                                    IngestionLogRepository ingestionLog, ContentEmbedder embedder, IdGenerator ids,
+                                    Clock clock) {
+        return new IngestionRunner(sources, runs, lock, ingester, observer, ingestionLog, embedder, ids, clock);
     }
 
     @Bean
@@ -177,6 +186,32 @@ public class UseCaseConfiguration {
     @Bean
     SearchIngestionLogHandler searchIngestionLogHandler(IngestionLogRepository ingestionLog) {
         return new SearchIngestionLogHandler(ingestionLog);
+    }
+
+    // Embeddings and semantic search (ING-05, ADM-06)
+
+    @Bean
+    ContentEmbedder contentEmbedder(ContentItemRepository items, ContentItemEmbeddingRepository embeddings,
+                                    EmbeddingProvider provider, EmbeddingLock lock, IdGenerator ids, Clock clock,
+                                    ContentEmbedder.Settings settings) {
+        return new ContentEmbedder(items, embeddings, provider, lock, ids, clock, settings);
+    }
+
+    @Bean
+    PopulateEmbeddingsHandler populateEmbeddingsHandler(ContentEmbedder embedder, BackgroundTasks tasks) {
+        return new PopulateEmbeddingsHandler(embedder, tasks);
+    }
+
+    @Bean
+    GetEmbeddingStatusHandler getEmbeddingStatusHandler(ContentEmbedder embedder, ContentItemRepository items,
+                                                        ContentItemEmbeddingRepository embeddings, VectorSearch search) {
+        return new GetEmbeddingStatusHandler(embedder, items, embeddings, search);
+    }
+
+    @Bean
+    SemanticSearchHandler semanticSearchHandler(EmbeddingProvider provider, VectorSearch search,
+                                                ContentItemRepository items, ContentSourceRepository sources) {
+        return new SemanticSearchHandler(provider, search, items, sources);
     }
 
     // Learning (LRN-03, LRN-04, LRN-06, LRN-07, LRN-08)

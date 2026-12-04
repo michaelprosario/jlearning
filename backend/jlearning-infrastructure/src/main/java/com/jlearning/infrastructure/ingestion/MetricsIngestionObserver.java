@@ -1,5 +1,7 @@
 package com.jlearning.infrastructure.ingestion;
 
+import com.jlearning.core.embedding.domain.EmbeddingRunResult;
+import com.jlearning.core.embedding.domain.EmbeddingSkipReason;
 import com.jlearning.core.ingestion.domain.IngestionLogEntry;
 import com.jlearning.core.ingestion.domain.IngestionRun;
 import com.jlearning.core.ingestion.domain.RunTotals;
@@ -25,6 +27,8 @@ import java.util.UUID;
  *   <li>{@code jlearning.ingestion.items} (counter; tag outcome = added, updated, skipped, failed)</li>
  *   <li>{@code jlearning.ingestion.source.failures} (counter; tag source)</li>
  *   <li>{@code jlearning.ingestion.log.write.failures} (counter)</li>
+ *   <li>{@code jlearning.embedding.items} (counter; tag outcome = embedded, already_embedded, failed)</li>
+ *   <li>{@code jlearning.embedding.duration} (timer)</li>
  * </ul>
  * It also writes each ingestion log entry (ADM-05) to the application log: failures at WARN, so they
  * reach the log pipeline even if storing them fails, and successes at DEBUG. The entry's run, source
@@ -91,6 +95,25 @@ public class MetricsIngestionObserver implements IngestionObserver {
                 }
             }
         }
+    }
+
+    @Override
+    public void embeddingFinished(IngestionRun run, EmbeddingRunResult result) {
+        if (result.skippedReason() == EmbeddingSkipReason.DISABLED) {
+            log.info("Ingestion run {}: embeddings are turned off", run.getId());
+            return;
+        }
+        log.info("Ingestion run {} embeddings ({}): {} checked, {} embedded, {} already current, {} failed in {} ms{}",
+                run.getId(), result.model(), result.checked(), result.embedded(), result.alreadyEmbedded(),
+                result.failed(), result.durationMs(),
+                result.skippedReason() == null ? "" : " (" + result.skippedReason() + ")");
+        registry.counter("jlearning.embedding.items", "outcome", "embedded").increment(result.embedded());
+        registry.counter("jlearning.embedding.items", "outcome", "already_embedded").increment(result.alreadyEmbedded());
+        registry.counter("jlearning.embedding.items", "outcome", "failed").increment(result.failed());
+        Timer.builder("jlearning.embedding.duration")
+                .description("Duration of an ingestion run's embedding phase")
+                .register(registry)
+                .record(Duration.ofMillis(result.durationMs()));
     }
 
     @Override

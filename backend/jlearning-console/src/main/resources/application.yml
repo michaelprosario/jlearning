@@ -1,0 +1,28 @@
+# Ingestion console (docs/ingestionConsoleApp.md §10). MongoDB, feed fetching and ingestion settings
+# come from jlearning-infrastructure.yml, the same file the web app imports.
+spring:
+  application:
+    name: jlearning-ingest
+  config:
+    import: classpath:jlearning-infrastructure.yml
+  main:
+    web-application-type: none
+    banner-mode: "off"
+    log-startup-info: false
+
+jlearning:
+  ingestion:
+    # The console runs once on demand; never start the in-app daily schedule here.
+    cron: "-"
+  console:
+    # Print "still fetching" this often while one source takes a long time.
+    heartbeat: 30s
+
+logging:
+  # stdout is for the console's own progress lines; framework logs go to the file (--verbose echoes them).
+  threshold:
+    console: "OFF"
+  file:
+    name: ${INGEST_LOG_FILE:logs/ingestion-console.log}
+  # GracefulShutdown decides when to stop; logback must keep writing until then.
+  register-shutdown-hook: false

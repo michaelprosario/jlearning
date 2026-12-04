@@ -1,0 +1,48 @@
+# Settings shared by every app built on jlearning-infrastructure: the web API (jlearning-web) and the
+# ingestion console (jlearning-console). Each app imports this file from its own application.yml with
+#   spring.config.import: classpath:jlearning-infrastructure.yml
+# so timeouts, retries and the SSRF policy can't drift apart. See docs/ingestionConsoleApp.md §10.
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/jlearning?directConnection=true}
+      # Rule R4: GUIDs are stored as BSON binary subtype 4.
+      uuid-representation: standard
+      auto-index-creation: false
+
+jlearning:
+  feed:
+    fetch:
+      connect-timeout: 10s
+      request-timeout: 30s
+      max-bytes: 10485760
+      max-redirects: 5
+      allow-private-networks: false
+  # ING-01: daily ingestion. Set INGESTION_CRON to "-" to turn the schedule off.
+  ingestion:
+    cron: ${INGESTION_CRON:0 0 2 * * *}
+    zone: UTC
+    lock-at-most-for: 2h
+    source-timeout: 60s
+    max-attempts: 3
+    initial-backoff: 2s
+    log:
+      enabled: ${INGESTION_LOG_ENABLED:true}
+      retention: ${INGESTION_LOG_RETENTION:90d}
+    youtube:
+      skip-shorts: true
+      skip-upcoming: true
+  # ING-05 / ADM-06: content item embeddings with BAAI/bge-small-en-v1.5 (docs/semanticSearch.md §8.4).
+  # Off unless EMBEDDING_ENABLED=true; the production image turns it on and ships the model.
+  embedding:
+    enabled: ${EMBEDDING_ENABLED:false}
+    model-dir: ${EMBEDDING_MODEL_DIR:/app/models/bge-small-en-v1.5}
+    # Stored on every embedding. Change it with the model revision so items are re-embedded.
+    model-name: BAAI/bge-small-en-v1.5@5c38ec7
+    batch-size: 32
+    max-items-per-run: ${EMBEDDING_MAX_ITEMS_PER_RUN:5000}
+    threads: ${EMBEDDING_THREADS:0}          # 0 = half the available processors
+    lock-at-most-for: 2h
+    search:
+      mode: ${VECTOR_SEARCH_MODE:atlas}      # atlas (Atlas / mongodb-atlas-local) | exact (plain MongoDB)
+      index-name: vx_content_item_embeddings

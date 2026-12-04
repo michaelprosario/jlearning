@@ -17,7 +17,7 @@ import java.util.UUID;
  * {@code content_items} collection (see domainEntities.md, section 3). {@code sourceName},
  * {@code sourceType} and {@code sourceActive} are copied from the item's source (DM-3) so learner
  * lists can filter and search without a {@code $lookup}; {@link ContentItemSourceFields} keeps them
- * in step. The embedding arrives in slice 4.
+ * in step. Embeddings live in their own collection, {@code content_item_embeddings} (ING-05).
  */
 @Document(collection = ContentItemDocument.COLLECTION)
 public class ContentItemDocument {

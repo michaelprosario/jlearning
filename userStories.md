@@ -359,6 +359,22 @@ See `docs/contentIngestionLogging.md`.
 
 ---
 
+### ADM-06 — Populate embeddings and test semantic search · P1
+**As an** admin
+**I want to** create embedding records for content items and try semantic searches against them
+**So that** I can confirm that semantic similarity search works before learners depend on it.
+
+**Acceptance criteria**
+- Each content item gets at most one embedding per model, made with `bge-small-en-v1.5` from `title|description` (ING-05).
+- On **Admin → Semantic search** I can see the model, how many items are embedded and still waiting, whether the vector index is ready, and the last embedding pass.
+- I can press **Populate embeddings** to embed the waiting items, or check every item, in the background. A second request while one is running says "Embedding already running."
+- I can type a query and see up to 50 matching items, best first, each with its similarity score. I can filter by source and choose whether to include hidden items.
+- If embeddings are turned off or the index isn't ready, the page says so; search returns a clear message, not a server error.
+
+**Implied operations:** `GetEmbeddingStatusQuery {}`, `PopulateEmbeddingsCommand { scope: PENDING | ALL }`, `SemanticSearchQuery { query, limit, sourceId?, includeHidden }`. Design: `docs/semanticSearch.md`.
+
+---
+
 ## Epic 7: Content ingestion (System)
 
 The ingestion process imports content items from every active, ingestion-enabled source, keeps them up to date, and creates embeddings for each item.
@@ -458,17 +474,15 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 **So that** semantic search (LRN-03) and similar content (LRN-09) work without relying on a paid, proprietary embedding API.
 
 **Acceptance criteria**
-- The embedding model is **open source** and runs in our own infrastructure. Two options:
-  - **Default:** `sentence-transformers/all-MiniLM-L6-v2` (Apache 2.0, 384 dimensions), run in-process through the Spring AI Transformers (ONNX) embedding model. No external service is needed.
-  - **Configurable alternatives:** `BAAI/bge-small-en-v1.5` or `nomic-embed-text`, served by a self-hosted runtime such as Ollama or Hugging Face Text Embeddings Inference.
+- The embedding model is **open source** and runs in our own infrastructure: **`BAAI/bge-small-en-v1.5`** (MIT, 384 dimensions), run in-process with ONNX Runtime (CLS pooling, L2-normalised). It is baked into the Docker image; no external service is needed.
 - The core `EmbeddingProvider` port hides which model is used; switching models only changes configuration and the infrastructure adapter.
-- **Text that gets embedded:** title, source name, tags and description (HTML stripped). Long text is truncated to the model's maximum input length.
-- New items and items flagged by ING-04 are embedded during the same ingestion run. Items are processed in batches (default 32 per batch).
-- Each item stores the vector, the **model name and version**, and the time it was embedded.
-- A **MongoDB Atlas Vector Search index** is defined on the embedding field. Its dimension count matches the configured model, and it uses cosine similarity.
-- If embedding fails for an item, the item is still saved (and shown to learners) without an embedding. It's retried on the next run, and the failure is counted in the run results.
-- **Model change:** when the configured model differs from an item's stored model, the item is re-embedded. This can be done with a backfill command, `ReembedContentItemsCommand { modelName? }`, which an admin can trigger.
-- Unit tests cover the selection of what text to embed and the re-embed decision, with `EmbeddingProvider` mocked.
+- **Text that gets embedded:** `title + "|" + description`, with the description's HTML stripped. Long text is truncated to the model's 512-token limit.
+- Embeddings are **separate records** (`content_item_embeddings`), linked to their item by `contentItemId`, one per item per model. Each stores the vector, the **model name and revision**, a hash of the embedded text, and the time it was embedded.
+- **Every ingestion run** ends with an embedding phase that checks the items waiting for an embedding (new, changed, never embedded, or failed before) in batches of 32. An item that already has an embedding for the same model and the same text is **not embedded again**.
+- A **MongoDB Atlas Vector Search index** is defined on the vector field. Its dimension count matches the model, and it uses cosine similarity.
+- If embedding fails for an item, the item is still saved (and shown to learners) without an embedding. It's retried on the next run, the failure is counted on the run, and it's logged in the ingestion log (stage `EMBED`). It never fails the run.
+- **Model change:** a new model or revision means new embeddings; an admin runs **Populate embeddings → Every item** (ADM-06) or `ingest embed --all`.
+- Unit tests cover the selection of what text to embed and the re-embed decision, with `EmbeddingProvider` faked. Design: `docs/semanticSearch.md`.
 
 ---
 
@@ -531,12 +545,13 @@ Following the Clean Architecture rules in `claude.md`: **Core** defines the use 
 | D10 | The OPML import (ADM-04) parses on the server but adds sources one by one from the browser through the ADM-01 add command. | Each add fetches its feed (up to 40 s), so one batch request could time out. Per-row adds give live progress, per-row failures and retries, and identical validation. Writes are not atomic across the batch; duplicate checks make re-running safe. |
 | D11 | OPML imports are capped at 100 feeds, don't trigger ingestion per source, and don't store folder names. | Answered in the OPML plan review: limit "100"; ingestion after import "no need"; folders "no". The new sources are picked up by the next daily run. |
 | D12 | The ingestion log (ADM-05) records only added, updated and failed items, in its own collection that expires after 90 days by default. | Logging unchanged items would multiply the volume 10–50× and bury useful rows. Writing the log is best effort: a failed write is reported but never fails ingestion. |
+| D13 | Embeddings are their own collection, made with `bge-small-en-v1.5` from `title\|description`; an item is embedded again only when that text or the model changes (ADM-06, ING-05). | Keeps item reads small and avoids edit conflicts; not re-embedding unchanged text saves CPU on every run. See `docs/semanticSearch.md`. |
 
 ---
 
 ## Open questions
 
 1. **YouTube back catalog:** Is importing only the 15 most recent videos per channel enough at launch, or do we need a YouTube Data API key to import full history from day one?
-2. **Embedding model:** Is the default in-process model (`all-MiniLM-L6-v2`, English-focused) acceptable, or is multilingual content expected? If so, consider a model such as `multilingual-e5-small`.
+2. **Embedding model:** Is the in-process model (`bge-small-en-v1.5`, English-focused) acceptable, or is multilingual content expected? If so, consider a model such as `multilingual-e5-small`.
 3. **Ingestion frequency:** Is daily enough for every source, or should admins be able to set a refresh interval per source?
 4. **Learner-suggested sources:** Should learners be able to propose a feed for an admin to approve, or are sources added by admins only?

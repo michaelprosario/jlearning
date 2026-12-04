@@ -30,6 +30,27 @@ export interface RunTotals {
   readonly failed: number;
 }
 
+// ING-05: the run's embedding phase
+
+export type EmbeddingSkipReason = 'DISABLED' | 'CANCELLED' | 'LOCK_HELD' | 'ERROR';
+
+export const EMBEDDING_SKIP_LABELS: Record<EmbeddingSkipReason, string> = {
+  DISABLED: 'Embeddings are turned off',
+  CANCELLED: 'Stopped: the run was cancelled',
+  LOCK_HELD: 'Skipped: another embedding pass was running',
+  ERROR: 'Stopped by an unexpected error',
+};
+
+export interface EmbeddingRunResult {
+  readonly model: string | null;
+  readonly checked: number;
+  readonly embedded: number;
+  readonly alreadyEmbedded: number;
+  readonly failed: number;
+  readonly durationMs: number;
+  readonly skippedReason: EmbeddingSkipReason | null;
+}
+
 export interface IngestionRunSummary {
   readonly id: string;
   readonly trigger: IngestionTrigger;
@@ -41,6 +62,8 @@ export interface IngestionRunSummary {
   readonly finishedAt: string | null;
   readonly totals: RunTotals;
   readonly failureReason: string | null;
+  /** Null for runs from before embeddings, and while the run is in progress. */
+  readonly embedding?: EmbeddingRunResult | null;
 }
 
 export interface SourceRunResult {
@@ -64,7 +87,7 @@ export interface IngestionRun extends IngestionRunSummary {
 // ADM-05 ingestion log
 
 export type IngestionLogOutcome = 'ADDED' | 'UPDATED' | 'ITEM_FAILED' | 'SOURCE_FAILED';
-export type FailureStage = 'FETCH' | 'PARSE' | 'SAVE' | 'SAVE_CONFLICT' | 'UNEXPECTED';
+export type FailureStage = 'FETCH' | 'PARSE' | 'SAVE' | 'SAVE_CONFLICT' | 'EMBED' | 'UNEXPECTED';
 export type RunScope = 'SINGLE_SOURCE' | 'ALL_SOURCES';
 
 export const FAILURE_OUTCOMES: readonly IngestionLogOutcome[] = ['ITEM_FAILED', 'SOURCE_FAILED'];
@@ -81,6 +104,7 @@ export const FAILURE_STAGE_LABELS: Record<FailureStage, string> = {
   PARSE: 'Entry could not be read',
   SAVE: 'Could not be saved',
   SAVE_CONFLICT: 'Changed by another process',
+  EMBED: 'Could not be embedded',
   UNEXPECTED: 'Unexpected error',
 };
 

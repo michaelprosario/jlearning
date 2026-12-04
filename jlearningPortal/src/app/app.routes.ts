@@ -64,6 +64,14 @@ export const routes: Routes = [
           import('./features/admin/ingestion/ingestion-run-page').then((m) => m.IngestionRunPage),
       },
       {
+        path: 'semantic-search',
+        title: 'Semantic search',
+        loadComponent: () =>
+          import('./features/admin/semantic-search/semantic-search-page').then(
+            (m) => m.SemanticSearchPage,
+          ),
+      },
+      {
         path: 'content-sources/:id/edit',
         title: 'Edit content source',
         loadComponent: () =>

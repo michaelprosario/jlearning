@@ -12,9 +12,11 @@ public enum FailureStage {
     SAVE,
     /** The item was changed by another process while it was being saved; it is retried next run. */
     SAVE_CONFLICT,
+    /** The item was saved but could not be embedded (ING-05); it is retried next run. */
+    EMBED,
     /** An unexpected exception escaped the ingester for this source. */
     UNEXPECTED;
 
-    static final Set<FailureStage> ITEM_STAGES = Set.of(PARSE, SAVE, SAVE_CONFLICT);
+    static final Set<FailureStage> ITEM_STAGES = Set.of(PARSE, SAVE, SAVE_CONFLICT, EMBED);
     static final Set<FailureStage> SOURCE_STAGES = Set.of(FETCH, UNEXPECTED);
 }

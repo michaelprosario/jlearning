@@ -29,6 +29,22 @@
         {{ r.totals.failed }} failed
       </dd>
     </div>
+    @if (r.embedding; as e) {
+      <div>
+        <dt>Embeddings</dt>
+        <dd>
+          @if (e.skippedReason === 'DISABLED' || e.skippedReason === 'LOCK_HELD') {
+            {{ embeddingSkipLabels[e.skippedReason] }}
+          } @else {
+            {{ e.embedded }} embedded, {{ e.alreadyEmbedded }} already current,
+            <span [class.text-danger]="e.failed > 0">{{ e.failed }} failed</span>
+            @if (e.skippedReason) {
+              <span class="cell-sub">{{ embeddingSkipLabels[e.skippedReason] }}</span>
+            }
+          }
+        </dd>
+      </div>
+    }
   </dl>
 
   @if (r.failureReason) {
