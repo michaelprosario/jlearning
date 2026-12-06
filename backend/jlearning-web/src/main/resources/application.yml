@@ -21,6 +21,9 @@ jlearning:
     password: ${SEED_ADMIN_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  # LRN-03: let learners choose search by meaning. Also needs EMBEDDING_ENABLED=true and populated embeddings.
+  search:
+    semantic-enabled: ${SEMANTIC_SEARCH_ENABLED:false}
 
 springdoc:
   swagger-ui:

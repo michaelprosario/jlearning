@@ -128,7 +128,9 @@ Every podcast list in the app uses the same row so the UI and API stay consisten
 - A search with no matches shows "No podcasts found", with a suggestion to broaden the search.
 - *(P1)* **Semantic search:** the query is embedded with the same open-source model used during ingestion (ING-05). Results combine keyword matches with vector matches, so a search for "dependency injection" also finds episodes about "inversion of control".
 
-**Implied operations:** `SearchPodcastsQuery { keyword, sourceId?, mediaType?, page, pageSize }`
+- *(P1)* The learner chooses **Keywords** or **Meaning** on the same search page. Search by meaning is offered only when it is turned on (`SEMANTIC_SEARCH_ENABLED=true`, which also needs `EMBEDDING_ENABLED=true`); the portal learns this from `GET /api/v1/portal-config` (`semanticSearch`). Both modes use the same endpoint, `POST /api/v1/podcasts/search`.
+
+**Implied operations:** `SearchPodcastsQuery { keyword, sourceId?, mediaType?, mode? = KEYWORD | SEMANTIC, page, pageSize }`
 
 ---
 

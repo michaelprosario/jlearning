@@ -222,13 +222,3 @@ Each content item gets an **embedding**: a 384-number vector made by the open-so
 
 
 
-### setup env with semantic search...
-
-- run scripts/download-embedding-model.sh
-
-```
-export EMBEDDING_ENABLED=true 
-export EMBEDDING_MODEL_DIR="/home/codespace/.cache/jlearning/models/bge-small-en-v1.5"
-export VECTOR_SEARCH_MODE="EXACT"
-export EMBEDDING_MAX_ITEMS_PER_RUN=5000
-```

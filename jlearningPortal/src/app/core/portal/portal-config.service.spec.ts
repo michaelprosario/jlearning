@@ -24,11 +24,21 @@ describe('PortalConfigService', () => {
     expect(service.name()).toBe('Acme Academy');
   });
 
+  it('turns semantic search on only when the server says so', async () => {
+    const { service, http } = setup();
+    expect(service.semanticSearch()).toBe(false);
+    const loading = service.load();
+    http.expectOne('/api/v1/portal-config').flush({ name: 'jLearning', semanticSearch: true });
+    await loading;
+    expect(service.semanticSearch()).toBe(true);
+  });
+
   it('keeps the default when the server fails', async () => {
     const { service, http } = setup();
     const loading = service.load();
     http.expectOne('/api/v1/portal-config').flush('nope', { status: 500, statusText: 'Error' });
     await loading;
     expect(service.name()).toBe('jLearning');
+    expect(service.semanticSearch()).toBe(false);
   });
 });

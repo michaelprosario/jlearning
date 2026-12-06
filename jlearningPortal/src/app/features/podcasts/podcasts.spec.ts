@@ -8,6 +8,7 @@ import { PodcastDetailsPage } from './podcast-details-page';
 import { PodcastDetails, PodcastListItem, formatDuration } from './podcast.models';
 import { RecentPage } from './recent-page';
 import { SearchPage } from './search-page';
+import { PortalConfigService } from '../../core/portal/portal-config.service';
 
 @Component({ template: '' })
 class Blank {}
@@ -227,6 +228,65 @@ describe('Learner podcast pages', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('.filter-chip')?.textContent,
       ).toContain('SE Radio');
+    });
+  });
+
+  describe('Search by meaning (LRN-03 semantic)', () => {
+    it('hides the choice when the server has semantic search off', async () => {
+      const fixture = TestBed.createComponent(SearchPage);
+      await settle(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('#search-mode')).toBeNull();
+    });
+
+    it('searches by meaning when the learner chooses it', async () => {
+      TestBed.inject(PortalConfigService).load();
+      http.expectOne('/api/v1/portal-config').flush({ name: 'jLearning', semanticSearch: true });
+      await Promise.resolve();
+      const fixture = TestBed.createComponent(SearchPage);
+      await settle(fixture);
+      const el = fixture.nativeElement as HTMLElement;
+
+      const keyword = el.querySelector<HTMLInputElement>('#search-keyword')!;
+      keyword.value = 'wiring objects together';
+      keyword.dispatchEvent(new Event('input'));
+      const mode = el.querySelector<HTMLSelectElement>('#search-mode')!;
+      mode.value = 'SEMANTIC';
+      mode.dispatchEvent(new Event('input'));
+      mode.dispatchEvent(new Event('change'));
+      button(el, 'Search').click();
+      await settle(fixture);
+
+      const req = http.expectOne('/api/v1/podcasts/search');
+      expect(req.request.body).toEqual({ keyword: 'wiring objects together', mode: 'SEMANTIC', page: 0 });
+      req.flush(ok(page([item()])));
+      await settle(fixture);
+      expect(el.querySelector('.podcast-list')?.getAttribute('aria-label')).toContain('closest in meaning');
+    });
+
+    it('restores search by meaning from the URL', async () => {
+      TestBed.inject(PortalConfigService).load();
+      http.expectOne('/api/v1/portal-config').flush({ semanticSearch: true });
+      await Promise.resolve();
+      const fixture = TestBed.createComponent(SearchPage);
+      fixture.componentRef.setInput('q', 'testing culture');
+      fixture.componentRef.setInput('mode', 'semantic');
+      await settle(fixture);
+
+      const req = http.expectOne('/api/v1/podcasts/search');
+      expect(req.request.body).toEqual({ keyword: 'testing culture', mode: 'SEMANTIC', page: 0 });
+      req.flush(ok(page([])));
+    });
+
+    it('ignores mode=semantic in the URL when the server has it off', async () => {
+      const fixture = TestBed.createComponent(SearchPage);
+      fixture.componentRef.setInput('q', 'testing culture');
+      fixture.componentRef.setInput('mode', 'semantic');
+      await settle(fixture);
+
+      const req = http.expectOne('/api/v1/podcasts/search');
+      expect(req.request.body).toEqual({ keyword: 'testing culture', page: 0 });
+      req.flush(ok(page([])));
     });
   });
 

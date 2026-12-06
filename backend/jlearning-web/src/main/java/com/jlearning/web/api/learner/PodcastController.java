@@ -42,12 +42,14 @@ public class PodcastController {
 
     @PostMapping("/search")
     @Operation(summary = "SearchPodcastsQuery",
-            description = "Keyword search over title, description, source name and tags, by relevance then newest.")
+            description = "Keyword search (mode KEYWORD, the default) over title, description, source name and tags, "
+                    + "by relevance then newest; or search by meaning (mode SEMANTIC), best match first. "
+                    + "SEMANTIC responds 503 when semantic search is turned off or its index isn't ready.")
     public ResponseEntity<ApiResult<PageResult<PodcastListItem>>> search(
             @AuthenticationPrincipal Jwt jwt, @RequestBody(required = false) LearnerRequests.SearchPodcasts body) {
-        LearnerRequests.SearchPodcasts q = body == null ? new LearnerRequests.SearchPodcasts(null, null, null, null, null) : body;
+        LearnerRequests.SearchPodcasts q = body == null ? new LearnerRequests.SearchPodcasts(null, null, null, null, null, null) : body;
         return ResultResponses.toResponse(search.handle(new SearchPodcastsQuery(SignedInLearner.id(jwt),
-                q.keyword(), q.sourceId(), q.mediaType(), q.page(), q.pageSize())));
+                q.keyword(), q.sourceId(), q.mediaType(), q.page(), q.pageSize(), q.mode())));
     }
 
     @PostMapping("/recent")
