@@ -217,8 +217,10 @@ public class UseCaseConfiguration {
     // Learning (LRN-03, LRN-04, LRN-06, LRN-07, LRN-08)
 
     @Bean
-    SearchPodcastsHandler searchPodcastsHandler(PodcastCatalog catalog, BookmarkRepository bookmarks) {
-        return new SearchPodcastsHandler(catalog, bookmarks);
+    SearchPodcastsHandler searchPodcastsHandler(PodcastCatalog catalog, BookmarkRepository bookmarks,
+                                                EmbeddingProvider provider, VectorSearch vectorSearch,
+                                                SearchProperties search) {
+        return new SearchPodcastsHandler(catalog, bookmarks, provider, vectorSearch, search.semanticEnabled());
     }
 
     @Bean

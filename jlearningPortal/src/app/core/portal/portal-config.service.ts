@@ -6,18 +6,23 @@ export const DEFAULT_PORTAL_NAME = 'jLearning';
 
 interface PortalConfig {
   readonly name?: string;
+  readonly semanticSearch?: boolean;
 }
 
 /**
- * The portal's brand name, set by the server's `PORTAL_NAME` setting. Loaded once at startup;
- * if the server can't be reached it stays at the default so the app still renders.
+ * The portal's brand name, set by the server's `PORTAL_NAME` setting, and which optional features
+ * are on. Loaded once at startup; if the server can't be reached it keeps the defaults (optional
+ * features off) so the app still renders.
  */
 @Service()
 export class PortalConfigService {
   private readonly http = inject(HttpClient);
   private readonly _name = signal(DEFAULT_PORTAL_NAME);
+  private readonly _semanticSearch = signal(false);
 
   readonly name = this._name.asReadonly();
+  /** LRN-03: learners may search by meaning as well as by keyword. */
+  readonly semanticSearch = this._semanticSearch.asReadonly();
 
   async load(): Promise<void> {
     try {
@@ -26,8 +31,9 @@ export class PortalConfigService {
       if (name) {
         this._name.set(name);
       }
+      this._semanticSearch.set(config?.semanticSearch === true);
     } catch {
-      // Keep the default name.
+      // Keep the defaults.
     }
   }
 }

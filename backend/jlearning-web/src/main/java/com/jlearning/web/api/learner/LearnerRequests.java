@@ -16,7 +16,10 @@ final class LearnerRequests {
     @Schema(name = "SearchPodcastsQuery")
     record SearchPodcasts(String keyword, UUID sourceId,
                           @Schema(allowableValues = {"VIDEO", "AUDIO"}) String mediaType,
-                          Integer page, Integer pageSize) {
+                          Integer page, Integer pageSize,
+                          @Schema(allowableValues = {"KEYWORD", "SEMANTIC"}, defaultValue = "KEYWORD",
+                                  description = "SEMANTIC matches by meaning; only when the portal config "
+                                          + "reports semanticSearch") String mode) {
     }
 
     @Schema(name = "PageQuery")

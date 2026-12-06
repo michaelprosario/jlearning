@@ -6,10 +6,23 @@
     <input
       id="search-keyword"
       type="search"
-      placeholder="Topic, title, tag or source"
+      [placeholder]="
+        model().mode === 'SEMANTIC'
+          ? 'Describe what you want to learn about'
+          : 'Topic, title, tag or source'
+      "
       [formField]="searchForm.keyword"
     />
   </div>
+  @if (semanticAvailable()) {
+    <div class="field">
+      <label for="search-mode">Search by</label>
+      <select id="search-mode" [formField]="searchForm.mode">
+        <option value="KEYWORD">Keywords</option>
+        <option value="SEMANTIC">Meaning</option>
+      </select>
+    </div>
+  }
   <div class="field">
     <label for="search-media">Media type</label>
     <select id="search-media" [formField]="searchForm.mediaType">
@@ -49,7 +62,12 @@
       <p class="visually-hidden" role="status">{{ result.totalItems }} podcasts found.</p>
     }
   } @else {
-    <p class="field-hint">Search by topic, title, tag or source name.</p>
+    <p class="field-hint">
+      Search by topic, title, tag or source name.
+      @if (semanticAvailable()) {
+        Choose <strong>Meaning</strong> to find podcasts about an idea, even when they use different words.
+      }
+    </p>
   }
 </div>
 
@@ -60,7 +78,11 @@
     </p>
     <app-podcast-list
       [page]="result"
-      label="Search results, most relevant first"
+      [label]="
+        model().mode === 'SEMANTIC'
+          ? 'Search results, closest in meaning first'
+          : 'Search results, most relevant first'
+      "
       (pageChange)="load($event)"
       (bookmarkChange)="onBookmark($event)"
       (bookmarkFailed)="error.set($event)"

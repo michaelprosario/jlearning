@@ -44,8 +44,12 @@ export interface BookmarkState {
   readonly bookmarked: boolean;
 }
 
+/** LRN-03: match words (the default), or match meaning when the portal config allows it. */
+export type SearchMode = 'KEYWORD' | 'SEMANTIC';
+
 export interface SearchPodcastsQuery {
   readonly keyword?: string;
+  readonly mode?: SearchMode;
   readonly sourceId?: string;
   readonly mediaType?: Exclude<MediaType, 'NONE'>;
   readonly page?: number;
